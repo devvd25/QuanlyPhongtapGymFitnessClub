@@ -1,0 +1,11 @@
+.git
+.vs
+bin
+obj
+publish
+Logs
+*.user
+*.suo
+*.pdf
+*.sql
+*.ps1

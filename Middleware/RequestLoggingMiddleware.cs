@@ -1,12 +1,7 @@
-﻿using Microsoft.AspNetCore.Http;
-using System.Threading.Tasks;
+using System.Diagnostics;
 
 namespace QuanlyPhongtapGymFitnessClub.Middleware
 {
-    /// <summary>
-    /// Middleware ghi log console cho má»i HTTP Request (BĂ i táº­p Buá»•i 2 - Slide 28)
-    /// CĂº phĂ¡p log: [LOG] Request: {Method} {Path}
-    /// </summary>
     public class RequestLoggingMiddleware
     {
         private readonly RequestDelegate _next;
@@ -20,12 +15,31 @@ namespace QuanlyPhongtapGymFitnessClub.Middleware
 
         public async Task InvokeAsync(HttpContext context)
         {
-            // In ra console theo Ä‘Ăºng Ä‘á»‹nh dáº¡ng slide bĂ i táº­p: [LOG] Request: {Method} {Path}
-            string logMessage = $"[LOG] Request: {context.Request.Method} {context.Request.Path}";
-            Console.WriteLine(logMessage);
-            _logger.LogInformation(logMessage);
+            var stopwatch = Stopwatch.StartNew();
 
-            await _next(context);
+            try
+            {
+                await _next(context);
+            }
+            finally
+            {
+                stopwatch.Stop();
+
+                var statusCode = context.Response.StatusCode;
+                var userName = context.User.Identity?.IsAuthenticated == true
+                    ? context.User.Identity.Name
+                    : "anonymous";
+
+                _logger.LogInformation(
+                    "HTTP {Method} {Path}{Query} => {StatusCode} in {ElapsedMs}ms User={User} TraceId={TraceId}",
+                    context.Request.Method,
+                    context.Request.Path,
+                    context.Request.QueryString.HasValue ? context.Request.QueryString.Value : string.Empty,
+                    statusCode,
+                    stopwatch.ElapsedMilliseconds,
+                    userName,
+                    context.TraceIdentifier);
+            }
         }
     }
 }

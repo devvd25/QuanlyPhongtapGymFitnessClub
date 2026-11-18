@@ -25,15 +25,8 @@ namespace QuanlyPhongtapGymFitnessClub.Controllers
         [RequestSizeLimit(10 * 1024 * 1024)]
         public async Task<ActionResult<FileResponseDto>> Upload([FromForm] UploadFileDto dto)
         {
-            try
-            {
-                var result = await _fileService.UploadFileAsync(dto.File);
-                return Ok(result);
-            }
-            catch (ArgumentException ex)
-            {
-                return BadRequest(new { message = ex.Message });
-            }
+            var result = await _fileService.UploadFileAsync(dto.File);
+            return Ok(result);
         }
 
         // GET api/files/download/{id}
