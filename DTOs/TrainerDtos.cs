@@ -1,10 +1,10 @@
-﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations;
 using QuanlyPhongtapGymFitnessClub.Attributes;
 
 namespace QuanlyPhongtapGymFitnessClub.DTOs
 {
     /// <summary>
-    /// Chuyen mon cua Huan luyen vien the hinh
+    /// Chuyên môn của Huấn luyện viên thể hình
     /// </summary>
     public enum TrainerSpecialty
     {
@@ -17,31 +17,26 @@ namespace QuanlyPhongtapGymFitnessClub.DTOs
     }
 
     /// <summary>
-    /// DTO tiep nhan du lieu khi them moi Huan luyen vien (Personal Trainer)
+    /// DTO tiếp nhận dữ liệu khi thêm mới Huấn luyện viên (Personal Trainer)
     /// </summary>
     public class TrainerCreateDto
     {
-        [Required(ErrorMessage = "Username la bat buoc")]
-        [MinLength(3, ErrorMessage = "Username phai co it nhat 3 ky tu")]
-        [MaxLength(50, ErrorMessage = "Username toi da 50 ky tu")]
+        [Required(ErrorMessage = "Username là bắt buộc")]
+        [MinLength(3, ErrorMessage = "Username phải có ít nhất 3 ký tự")]
+        [MaxLength(50, ErrorMessage = "Username tối đa 50 ký tự")]
         public string Username { get; set; } = string.Empty;
 
-        [Required(ErrorMessage = "Mat khau ban dau la bat buoc")]
-        [MinLength(6, ErrorMessage = "Mat khau phai tu 6 ky tu tro len")]
-        [MaxLength(100)]
-        public string Password { get; set; } = string.Empty;
-
-        [Required(ErrorMessage = "Ho va ten la bat buoc")]
+        [Required(ErrorMessage = "Họ và tên là bắt buộc")]
         [MaxLength(100)]
         public string FullName { get; set; } = string.Empty;
 
-        [Required(ErrorMessage = "Email la bat buoc")]
-        [EmailAddress(ErrorMessage = "Dinh dang email khong hop le")]
+        [Required(ErrorMessage = "Email là bắt buộc")]
+        [EmailAddress(ErrorMessage = "Định dạng email không hợp lệ")]
         [MaxLength(100)]
         public string Email { get; set; } = string.Empty;
 
-        [Required(ErrorMessage = "So dien thoai la bat buoc")]
-        [Phone(ErrorMessage = "So dien thoai khong hop le")]
+        [Required(ErrorMessage = "Số điện thoại là bắt buộc")]
+        [Phone(ErrorMessage = "Số điện thoại không hợp lệ")]
         [MaxLength(15)]
         public string Phone { get; set; } = string.Empty;
 
@@ -49,41 +44,41 @@ namespace QuanlyPhongtapGymFitnessClub.DTOs
         public string Gender { get; set; } = "Male";
 
         /// <summary>
-        /// Ngay sinh (Custom Validation: HLV phai tu 18 den 60 tuoi)
+        /// Ngày sinh (Custom Validation: HLV phải từ 18 đến 60 tuổi)
         /// </summary>
-        [GymAgeValidation(18, 60, ErrorMessage = "Huan luyen vien phai trong do tuoi tu 18 den 60 tuoi")]
+        [GymAgeValidation(18, 60, ErrorMessage = "Huấn luyện viên phải trong độ tuổi từ 18 đến 60 tuổi")]
         public DateTime? DateOfBirth { get; set; }
 
-        [Required(ErrorMessage = "Chuyen mon giang day la bat buoc (Gym, Fitness, Yoga, Boxing...)")]
+        [Required(ErrorMessage = "Chuyên môn giảng dạy là bắt buộc (Gym, Fitness, Yoga, Boxing...)")]
         public string Specialty { get; set; } = "Gym";
 
-        [MaxLength(200, ErrorMessage = "Chung chi toi da 200 ky tu")]
+        [MaxLength(200, ErrorMessage = "Chứng chỉ tối đa 200 ký tự")]
         public string Certifications { get; set; } = string.Empty;
 
-        [Range(100000, 5000000, ErrorMessage = "Gia thue PT theo gio phai tu 100,000 VND den 5,000,000 VND")]
+        [Range(100000, 5000000, ErrorMessage = "Giá thuê PT theo giờ phải từ 100,000 VNĐ đến 5,000,000 VNĐ")]
         public decimal HourlyRate { get; set; } = 300000;
 
         /// <summary>
-        /// So hoc vien toi da (Custom Validation: phai la so chan de ghep cap luyen tap)
+        /// Số học viên tối đa (Custom Validation: phải là số chẵn để ghép cặp luyện tập)
         /// </summary>
-        [Range(2, 50, ErrorMessage = "So hoc vien toi da tu 2 den 50 nguoi")]
-        [MustBeEven(ErrorMessage = "So luong hoc vien toi da phai la so chan de tien ghep cap luyen tap")]
+        [Range(2, 50, ErrorMessage = "Số học viên tối đa từ 2 đến 50 người")]
+        [MustBeEven(ErrorMessage = "Số lượng học viên tối đa phải là số chẵn để tiện ghép cặp luyện tập")]
         public int MaxMembers { get; set; } = 10;
     }
 
     /// <summary>
-    /// DTO cap nhat thong tin Huan luyen vien (tat ca truong la optional)
+    /// DTO cập nhật thông tin Huấn luyện viên (tất cả trường là optional)
     /// </summary>
     public class TrainerUpdateDto
     {
         [MaxLength(100)]
         public string? FullName { get; set; }
 
-        [EmailAddress(ErrorMessage = "Dinh dang email khong hop le")]
+        [EmailAddress(ErrorMessage = "Định dạng email không hợp lệ")]
         [MaxLength(100)]
         public string? Email { get; set; }
 
-        [Phone(ErrorMessage = "So dien thoai khong hop le")]
+        [Phone(ErrorMessage = "Số điện thoại không hợp lệ")]
         [MaxLength(15)]
         public string? Phone { get; set; }
 
@@ -92,18 +87,18 @@ namespace QuanlyPhongtapGymFitnessClub.DTOs
         [MaxLength(200)]
         public string? Certifications { get; set; }
 
-        [Range(100000, 5000000, ErrorMessage = "Gia thue PT theo gio phai tu 100,000 VND den 5,000,000 VND")]
+        [Range(100000, 5000000, ErrorMessage = "Giá thuê PT theo giờ phải từ 100,000 VNĐ đến 5,000,000 VNĐ")]
         public decimal? HourlyRate { get; set; }
 
-        [Range(2, 50, ErrorMessage = "So hoc vien toi da tu 2 den 50 nguoi")]
-        [MustBeEven(ErrorMessage = "So luong hoc vien toi da phai la so chan")]
+        [Range(2, 50, ErrorMessage = "Số học viên tối đa từ 2 đến 50 người")]
+        [MustBeEven(ErrorMessage = "Số lượng học viên tối đa phải là số chẵn")]
         public int? MaxMembers { get; set; }
 
         public bool? IsActive { get; set; }
     }
 
     /// <summary>
-    /// DTO thong tin Huan luyen vien tra ve Client (khong chua thong tin nhay cam)
+    /// DTO thông tin Huấn luyện viên trả về Client (không chứa thông tin nhạy cảm)
     /// </summary>
     public class TrainerResponseDto
     {

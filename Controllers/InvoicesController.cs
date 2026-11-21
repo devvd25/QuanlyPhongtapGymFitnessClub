@@ -1,4 +1,5 @@
-﻿using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using QuanlyPhongtapGymFitnessClub.Data;
 using QuanlyPhongtapGymFitnessClub.DTOs;
@@ -7,7 +8,8 @@ using QuanlyPhongtapGymFitnessClub.Models;
 namespace QuanlyPhongtapGymFitnessClub.Controllers
 {
     /// <summary>
-    /// API Quan ly Hoa don va Ban hang (Invoices)
+    /// API Quản lý Hóa đơn và Bán hàng POS (Invoices)
+    /// Tự động đồng bộ trừ/hoàn kho sản phẩm khi tạo, hủy hoặc xóa hóa đơn
     /// </summary>
     [ApiController]
     [Route("api/[controller]")]
@@ -20,9 +22,7 @@ namespace QuanlyPhongtapGymFitnessClub.Controllers
             _db = db;
         }
 
-        // ------------------------------------------------------------------------
         // READ ALL (GET) - api/invoices
-        // ------------------------------------------------------------------------
         [HttpGet]
         public ActionResult<List<InvoiceResponseDto>> GetAll(
             [FromQuery] string? search,
@@ -38,7 +38,7 @@ namespace QuanlyPhongtapGymFitnessClub.Controllers
 
             if (!string.IsNullOrWhiteSpace(search))
             {
-                var s = search.ToLower();
+                var s = search.Trim().ToLower();
                 query = query.Where(i => i.InvoiceCode.ToLower().Contains(s)
                                       || (i.User != null && i.User.FullName.ToLower().Contains(s))
                                       || i.Staff.FullName.ToLower().Contains(s));
@@ -80,9 +80,7 @@ namespace QuanlyPhongtapGymFitnessClub.Controllers
             return Ok(invoices);
         }
 
-        // ------------------------------------------------------------------------
         // READ BY ID (GET) - api/invoices/{id}
-        // ------------------------------------------------------------------------
         [HttpGet("{id:int}")]
         public ActionResult<InvoiceResponseDto> GetById(int id)
         {
@@ -93,7 +91,7 @@ namespace QuanlyPhongtapGymFitnessClub.Controllers
                        .FirstOrDefault(inv => inv.Id == id);
 
             if (i == null)
-                return NotFound(new { message = $"Khong tim thay hoa don co Id = {id}" });
+                return NotFound(new { message = $"Không tìm thấy hóa đơn có Id = {id}" });
 
             return Ok(new InvoiceResponseDto
             {
@@ -120,27 +118,25 @@ namespace QuanlyPhongtapGymFitnessClub.Controllers
             });
         }
 
-        // ------------------------------------------------------------------------
         // CREATE (POST) - api/invoices
-        // ------------------------------------------------------------------------
         [HttpPost]
         public ActionResult<InvoiceResponseDto> Create([FromBody] InvoiceCreateDto dto)
         {
             var staff = _db.Staffs.FirstOrDefault(s => s.Id == dto.StaffId);
             if (staff == null)
-                return BadRequest(new { message = $"Nhan vien co Id = {dto.StaffId} khong ton tai." });
+                return BadRequest(new { message = $"Nhân viên có Id = {dto.StaffId} không tồn tại." });
 
             string? userFullName = null;
             if (dto.UserId.HasValue)
             {
                 var user = _db.Users.FirstOrDefault(u => u.Id == dto.UserId.Value && !u.IsDeleted);
                 if (user == null)
-                    return BadRequest(new { message = $"Hoi vien co Id = {dto.UserId.Value} khong ton tai." });
+                    return BadRequest(new { message = $"Hội viên có Id = {dto.UserId.Value} không tồn tại." });
                 userFullName = user.FullName;
             }
 
             if (dto.Items == null || dto.Items.Count == 0)
-                return BadRequest(new { message = "Hoa don phai co it nhat 1 san pham." });
+                return BadRequest(new { message = "Hóa đơn phải có ít nhất 1 sản phẩm." });
 
             var invoiceItems = new List<InvoiceItem>();
             decimal totalAmount = 0;
@@ -149,12 +145,12 @@ namespace QuanlyPhongtapGymFitnessClub.Controllers
             {
                 var product = _db.Products.FirstOrDefault(p => p.Id == itemDto.ProductId);
                 if (product == null)
-                    return BadRequest(new { message = $"San pham co Id = {itemDto.ProductId} khong ton tai." });
+                    return BadRequest(new { message = $"Sản phẩm có Id = {itemDto.ProductId} không tồn tại." });
 
                 if (product.StockQuantity < itemDto.Quantity)
-                    return BadRequest(new { message = $"San pham '{product.Name}' khong du so luong trong kho (con {product.StockQuantity}, yeu cau {itemDto.Quantity})." });
+                    return BadRequest(new { message = $"Sản phẩm '{product.Name}' không đủ số lượng trong kho (còn {product.StockQuantity}, yêu cầu {itemDto.Quantity})." });
 
-                // Tru kho san pham
+                // Trừ kho sản phẩm
                 product.StockQuantity -= itemDto.Quantity;
                 product.UpdatedAt = DateTime.UtcNow;
 
@@ -171,7 +167,11 @@ namespace QuanlyPhongtapGymFitnessClub.Controllers
                 });
             }
 
-            var invoiceCode = $"INV-{DateTime.UtcNow:yyyyMMdd}-{new Random().Next(1000, 9999)}";
+            string invoiceCode;
+            do
+            {
+                invoiceCode = $"INV-{DateTime.UtcNow:yyyyMMdd}-{Guid.NewGuid().ToString("N")[..6].ToUpperInvariant()}";
+            } while (_db.Invoices.Any(inv => inv.InvoiceCode == invoiceCode));
 
             var invoice = new Invoice
             {
@@ -216,38 +216,87 @@ namespace QuanlyPhongtapGymFitnessClub.Controllers
             return CreatedAtAction(nameof(GetById), new { id = invoice.Id }, response);
         }
 
-        // ------------------------------------------------------------------------
         // UPDATE STATUS / NOTES (PUT) - api/invoices/{id}
-        // ------------------------------------------------------------------------
         [HttpPut("{id:int}")]
         public IActionResult Update(int id, [FromBody] InvoiceUpdateDto dto)
         {
-            var invoice = _db.Invoices.FirstOrDefault(i => i.Id == id);
+            var invoice = _db.Invoices
+                .Include(i => i.Items)
+                .FirstOrDefault(i => i.Id == id);
             if (invoice == null)
-                return NotFound(new { message = $"Khong tim thay hoa don co Id = {id}" });
+                return NotFound(new { message = $"Không tìm thấy hóa đơn có Id = {id}" });
 
-            if (!string.IsNullOrWhiteSpace(dto.Status))        invoice.Status        = dto.Status;
+            var previousStatus = invoice.Status;
+            var nextStatus = string.IsNullOrWhiteSpace(dto.Status) ? previousStatus : dto.Status.Trim();
+
+            // Nếu chuyển từ Paid/Pending sang Cancelled -> Hoàn lại tồn kho sản phẩm
+            if (!string.Equals(previousStatus, "Cancelled", StringComparison.OrdinalIgnoreCase)
+                && string.Equals(nextStatus, "Cancelled", StringComparison.OrdinalIgnoreCase))
+            {
+                foreach (var item in invoice.Items)
+                {
+                    var product = _db.Products.FirstOrDefault(p => p.Id == item.ProductId);
+                    if (product != null)
+                    {
+                        product.StockQuantity += item.Quantity;
+                        product.UpdatedAt = DateTime.UtcNow;
+                    }
+                }
+            }
+            // Nếu khôi phục hóa đơn từ Cancelled sang Paid/Pending -> Kiểm tra và trừ lại kho
+            else if (string.Equals(previousStatus, "Cancelled", StringComparison.OrdinalIgnoreCase)
+                     && !string.Equals(nextStatus, "Cancelled", StringComparison.OrdinalIgnoreCase))
+            {
+                foreach (var item in invoice.Items)
+                {
+                    var product = _db.Products.FirstOrDefault(p => p.Id == item.ProductId);
+                    if (product == null || product.StockQuantity < item.Quantity)
+                    {
+                        return BadRequest(new
+                        {
+                            message = $"Không đủ tồn kho sản phẩm '{item.ProductName}' để khôi phục hóa đơn đã hủy."
+                        });
+                    }
+                    product.StockQuantity -= item.Quantity;
+                    product.UpdatedAt = DateTime.UtcNow;
+                }
+            }
+
+            invoice.Status = nextStatus;
             if (!string.IsNullOrWhiteSpace(dto.PaymentMethod)) invoice.PaymentMethod = dto.PaymentMethod;
             if (dto.Notes != null)                             invoice.Notes         = dto.Notes;
 
             _db.SaveChanges();
-            return Ok(new { message = $"Cap nhat hoa don Id = {id} thanh cong." });
+            return Ok(new { message = $"Cập nhật hóa đơn Id = {id} thành công." });
         }
 
-        // ------------------------------------------------------------------------
         // DELETE - api/invoices/{id}
-        // ------------------------------------------------------------------------
+        [Authorize(Roles = "Admin")]
         [HttpDelete("{id:int}")]
         public IActionResult Delete(int id)
         {
             var invoice = _db.Invoices.Include(i => i.Items).FirstOrDefault(i => i.Id == id);
             if (invoice == null)
-                return NotFound(new { message = $"Khong tim thay hoa don co Id = {id}" });
+                return NotFound(new { message = $"Không tìm thấy hóa đơn có Id = {id}" });
+
+            // Nếu hóa đơn chưa bị hủy trước đó thì hoàn lại tồn kho trước khi xóa
+            if (!string.Equals(invoice.Status, "Cancelled", StringComparison.OrdinalIgnoreCase))
+            {
+                foreach (var item in invoice.Items)
+                {
+                    var product = _db.Products.FirstOrDefault(p => p.Id == item.ProductId);
+                    if (product != null)
+                    {
+                        product.StockQuantity += item.Quantity;
+                        product.UpdatedAt = DateTime.UtcNow;
+                    }
+                }
+            }
 
             _db.Invoices.Remove(invoice);
             _db.SaveChanges();
 
-            return Ok(new { message = $"Da xoa hoa don Id = {id}" });
+            return Ok(new { message = $"Đã xóa hóa đơn Id = {id} và hoàn lại số lượng tồn kho." });
         }
     }
 }

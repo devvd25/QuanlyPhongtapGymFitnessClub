@@ -4,7 +4,7 @@ using System.ComponentModel.DataAnnotations.Schema;
 namespace QuanlyPhongtapGymFitnessClub.Models
 {
     /// <summary>
-    /// Model Ä‘áº¡i diá»‡n cho NhĂ¢n viĂªn lá»… tĂ¢n / BĂ¡n hĂ ng / CSKH trong phĂ²ng Gym
+    /// Model đại diện cho Nhân viên lễ tân / Bán hàng / CSKH trong phòng Gym
     /// </summary>
     public class Staff
     {
@@ -37,17 +37,17 @@ namespace QuanlyPhongtapGymFitnessClub.Models
 
         [Required]
         [MaxLength(30)]
-        public string WorkShift { get; set; } = "Morning"; // Morning (06:00 - 14:00), Afternoon (14:00 - 22:00), FullDay
+        public string WorkShift { get; set; } = "Morning"; // Morning (06:00 - 14:00), Afternoon (14:00 - 22:00), Evening, FullDay
 
         [Range(1, 20)]
-        public int CounterNumber { get; set; } = 1; // Quáº§y lĂ m viá»‡c sá»‘ 1, 2, 3...
+        public int CounterNumber { get; set; } = 1; // Quầy làm việc số 1, 2, 3...
 
         [MaxLength(50)]
         public string Department { get; set; } = "Reception"; // Reception, Sales, CustomerService
 
         public DateTime HireDate { get; set; } = DateTime.UtcNow;
 
-        public bool IsOnDuty { get; set; } = true; // Äang trong ca lĂ m viá»‡c
+        public bool IsOnDuty { get; set; } = true; // Đang trong ca làm việc
 
         // Relational properties
         public virtual ICollection<User> RegisteredUsers { get; set; } = new List<User>();

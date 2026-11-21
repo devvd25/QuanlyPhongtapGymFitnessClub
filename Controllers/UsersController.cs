@@ -7,8 +7,8 @@ using QuanlyPhongtapGymFitnessClub.Services;
 namespace QuanlyPhongtapGymFitnessClub.Controllers
 {
     /// <summary>
-    /// API Quan ly Hoi vien Gym (Users)
-    /// Su dung mo hinh 3 lop: Controller -> Service -> Repository
+    /// API Quản lý Hội viên Gym (Users)
+    /// Sử dụng mô hình 3 lớp: Controller -> Service -> Repository
     /// </summary>
     [ApiController]
     [Route("api/[controller]")]
@@ -17,7 +17,6 @@ namespace QuanlyPhongtapGymFitnessClub.Controllers
         private readonly IUserService _userService;
         private readonly IAuthService _authService;
 
-        // Inject IUserService thay vi AppDbContext
         public UsersController(IUserService userService, IAuthService authService)
         {
             _userService = userService;
@@ -39,7 +38,7 @@ namespace QuanlyPhongtapGymFitnessClub.Controllers
             var user = await _userService.GetByIdAsync(id);
             if (user == null)
             {
-                return NotFound(new { message = $"Khong tim thay nguoi dung co Id = {id}" });
+                return NotFound(new { message = $"Không tìm thấy người dùng có Id = {id}" });
             }
 
             return Ok(user);
@@ -58,7 +57,7 @@ namespace QuanlyPhongtapGymFitnessClub.Controllers
             return CreatedAtAction(nameof(GetById), new { id = result.Data!.Id }, result.Data);
         }
 
-        // POST api/users/login (Su dung IAuthService theo dung code cua Thay)
+        // POST api/users/login
         [HttpPost("login")]
         public async Task<IActionResult> Login([FromBody] UserLoginDto dto)
         {
@@ -69,7 +68,13 @@ namespace QuanlyPhongtapGymFitnessClub.Controllers
                 return Unauthorized(new { message = "Tên đăng nhập hoặc mật khẩu không chính xác." });
             }
 
-            return Ok(new { Token = token });
+            return Ok(new
+            {
+                token     = token,
+                username  = dto.Username,
+                expiresAt = DateTime.UtcNow.AddMinutes(60),
+                message   = "Đăng nhập thành công!"
+            });
         }
 
         // PUT api/users/{id}
@@ -79,13 +84,47 @@ namespace QuanlyPhongtapGymFitnessClub.Controllers
             var result = await _userService.UpdateAsync(id, request);
             if (!result.IsSuccess)
             {
-                return NotFound(new { message = result.Message });
+                return BadRequest(new { message = result.Message });
             }
 
             return Ok(new { message = result.Message });
         }
 
-        // DELETE api/users/{id} (Yeu cau quyen Admin)
+        // POST api/users/{id}/renew (Gia hạn hoặc nâng cấp gói tập)
+        [HttpPost("{id:int}/renew")]
+        public async Task<IActionResult> RenewMembership(int id, [FromBody] RenewMembershipDto request)
+        {
+            var result = await _userService.RenewMembershipAsync(id, request);
+            if (!result.IsSuccess)
+            {
+                return BadRequest(new { message = result.Message });
+            }
+
+            return Ok(new
+            {
+                message = result.Message,
+                user    = result.Data
+            });
+        }
+
+        // POST api/users/{id}/use-pt-session (Điểm danh sử dụng 1 buổi PT)
+        [HttpPost("{id:int}/use-pt-session")]
+        public async Task<IActionResult> UsePtSession(int id)
+        {
+            var result = await _userService.UsePtSessionAsync(id);
+            if (!result.IsSuccess)
+            {
+                return BadRequest(new { message = result.Message });
+            }
+
+            return Ok(new
+            {
+                message = result.Message,
+                user    = result.Data
+            });
+        }
+
+        // DELETE api/users/{id} (Yêu cầu quyền Admin)
         [Authorize(Roles = "Admin")]
         [HttpDelete("{id:int}")]
         public async Task<IActionResult> Delete(int id)

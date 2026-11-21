@@ -1,6 +1,5 @@
 using Microsoft.IdentityModel.Tokens;
 using QuanlyPhongtapGymFitnessClub.DTOs;
-using QuanlyPhongtapGymFitnessClub.Models;
 using QuanlyPhongtapGymFitnessClub.Repositories;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
@@ -13,8 +12,6 @@ namespace QuanlyPhongtapGymFitnessClub.Services
     {
         private readonly IAuthRepository _authRepository;
         private readonly IConfiguration _configuration;
-        private const string _adminUsername = "admin";
-        private const string _adminPassword = "Admin@123";
 
         public AuthService(IAuthRepository authRepository, IConfiguration configuration)
         {
@@ -24,34 +21,36 @@ namespace QuanlyPhongtapGymFitnessClub.Services
 
         public async Task<string?> LoginAsync(UserLoginDto dto)
         {
-            // 1. Kiem tra tai khoan Admin quan tri vien
-            if (dto.Username == _adminUsername && dto.Password == _adminPassword)
+            var adminUsername = _configuration["AdminAccount:Username"] ?? "admin";
+            var adminPassword = _configuration["AdminAccount:Password"] ?? "Admin@123";
+
+            // 1. Kiểm tra tài khoản Admin quản trị viên
+            if (dto.Username == adminUsername && dto.Password == adminPassword)
             {
-                return GenerateJwtToken(0, _adminUsername, "Admin");
+                return GenerateJwtToken(0, adminUsername, "Admin");
             }
 
-            // 2. Tim kiem nguoi dung trong Database thong qua AuthRepository
+            // 2. Tìm kiếm người dùng trong Database thông qua AuthRepository
             var user = await _authRepository.GetByUsernameAsync(dto.Username);
 
             if (user == null || !user.IsActive)
             {
-                return null; // Khong tim thay user hoac tai khoan da bi khoa
+                return null; // Không tìm thấy user hoặc tài khoản đã bị khóa
             }
 
-            // 3. Su dung lai PasswordSalt tu database cua user do de bam lai mat khau nguoi dung vua nhap
+            // 3. Băm lại mật khẩu với PasswordSalt của user và đối chiếu
             using var hmac = new HMACSHA512(user.PasswordSalt);
             var computedHash = hmac.ComputeHash(Encoding.UTF8.GetBytes(dto.Password));
 
-            // So sanh tung byte cua mang computedHash voi user.PasswordHash trong database
-            for (int i = 0; i < computedHash.Length; i++)
+            if (!computedHash.SequenceEqual(user.PasswordHash))
             {
-                if (computedHash[i] != user.PasswordHash[i])
-                {
-                    return null; // Mat khau khong chinh xac
-                }
+                return null;
             }
 
-            // 4. Dang nhap thanh cong, tien hanh tao token cho Hoi vien (Member)
+            // 4. Cập nhật thời điểm đăng nhập gần nhất
+            await _authRepository.UpdateLastLoginAsync(user);
+
+            // 5. Tạo JWT Token cho Hội viên (Member)
             return GenerateJwtToken(user.Id, user.Username, "Member");
         }
 
@@ -60,7 +59,6 @@ namespace QuanlyPhongtapGymFitnessClub.Services
             var jwtSettings = _configuration.GetSection("JwtSettings");
             var secretKey = Encoding.UTF8.GetBytes(jwtSettings["SecretKey"] ?? "Scretkey123456789123456789123456789123456789");
 
-            // Khai bao cac Claims cho Token theo chuan JWT ngan gon (sub, name, role)
             var claims = new[]
             {
                 new Claim(JwtRegisteredClaimNames.Sub, userId.ToString()),

@@ -1,16 +1,16 @@
-﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations;
 
 namespace QuanlyPhongtapGymFitnessClub.Attributes
 {
     /// <summary>
-    /// Custom Validation Attribute: Kiá»ƒm tra má»™t property sá»‘ nguyĂªn pháº£i lĂ  sá»‘ cháºµn (BĂ i thá»±c hĂ nh Buá»•i 4 - Slide 18)
+    /// Custom Validation Attribute: Kiểm tra một property số nguyên phải là số chẵn (Bài thực hành Buổi 4 - Slide 18)
     /// </summary>
     [AttributeUsage(AttributeTargets.Property | AttributeTargets.Field, AllowMultiple = false)]
     public class MustBeEvenAttribute : ValidationAttribute
     {
         public MustBeEvenAttribute()
         {
-            ErrorMessage = "GiĂ¡ trá»‹ pháº£i lĂ  má»™t sá»‘ nguyĂªn cháºµn.";
+            ErrorMessage = "Giá trị phải là một số nguyên chẵn.";
         }
 
         protected override ValidationResult? IsValid(object? value, ValidationContext validationContext)
@@ -29,7 +29,7 @@ namespace QuanlyPhongtapGymFitnessClub.Attributes
                 return ValidationResult.Success;
             }
 
-            return new ValidationResult("GiĂ¡ trá»‹ pháº£i lĂ  kiá»ƒu sá»‘ nguyĂªn.");
+            return new ValidationResult("Giá trị phải là kiểu số nguyên.");
         }
     }
 }

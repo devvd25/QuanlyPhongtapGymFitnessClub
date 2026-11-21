@@ -4,6 +4,7 @@ bin
 obj
 publish
 Logs
+frontend
 *.user
 *.suo
 *.pdf

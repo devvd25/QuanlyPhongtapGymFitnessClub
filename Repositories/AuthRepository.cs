@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using QuanlyPhongtapGymFitnessClub.Data;
 using QuanlyPhongtapGymFitnessClub.Models;
 
@@ -16,7 +16,14 @@ namespace QuanlyPhongtapGymFitnessClub.Repositories
         public async Task<User?> GetByUsernameAsync(string username)
         {
             return await _context.Users
-                .FirstOrDefaultAsync(u => u.Username == username && !u.IsDeleted);
+                .FirstOrDefaultAsync(u => (u.Username == username || u.Email == username) && !u.IsDeleted);
+        }
+
+        public async Task UpdateLastLoginAsync(User user)
+        {
+            user.LastLoginAt = DateTime.UtcNow;
+            _context.Users.Update(user);
+            await _context.SaveChangesAsync();
         }
     }
 }

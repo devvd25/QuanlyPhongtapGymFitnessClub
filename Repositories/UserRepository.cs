@@ -6,7 +6,7 @@ using QuanlyPhongtapGymFitnessClub.Models;
 namespace QuanlyPhongtapGymFitnessClub.Repositories
 {
     /// <summary>
-    /// Lop Repository doc quyen thuc thi cac truy van Database cho bang Users
+    /// Lớp Repository độc quyền thực thi các truy vấn Database cho bảng Users
     /// </summary>
     public class UserRepository : IUserRepository
     {
@@ -19,7 +19,11 @@ namespace QuanlyPhongtapGymFitnessClub.Repositories
 
         public async Task<PagedResult<User>> GetAllAsync(UserQueryParameters queryParams)
         {
-            var query = _db.Users.Where(u => !u.IsDeleted).AsNoTracking().AsQueryable();
+            var query = _db.Users
+                .Include(u => u.AssignedTrainer)
+                .Where(u => !u.IsDeleted)
+                .AsNoTracking()
+                .AsQueryable();
 
             // 1. SEARCH (Tìm kiếm tương đối)
             if (!string.IsNullOrWhiteSpace(queryParams.SearchTerm))
@@ -33,17 +37,11 @@ namespace QuanlyPhongtapGymFitnessClub.Repositories
             // 2. FILTER (Lọc chính xác)
             if (!string.IsNullOrWhiteSpace(queryParams.Role))
             {
-                // Entity User trong dự án Gym là Hội viên (Member)
                 if (!queryParams.Role.Equals("Member", StringComparison.OrdinalIgnoreCase))
                 {
                     query = query.Where(u => false);
                 }
             }
-
-            //if (queryParams.IsActive.HasValue)
-            //{
-            //    query = query.Where(u => u.IsActive == queryParams.IsActive.Value);
-            //}
 
             // 3. SORTING
             query = queryParams.SortBy?.ToLower() switch
@@ -58,13 +56,13 @@ namespace QuanlyPhongtapGymFitnessClub.Repositories
 
                 _ => queryParams.IsDescending
                     ? query.OrderByDescending(u => u.Username)
-                    : query.OrderBy(u => u.Username) // Mặc định sort theo UserName
+                    : query.OrderBy(u => u.Username)
             };
 
-            // 4. COUNT (Tổng số dòng thỏa điều kiện search/filter)
+            // 4. COUNT
             var totalCount = await query.CountAsync();
 
-            // 5. PAGINATION (Chỉ lấy đúng PageSize dòng từ DB)
+            // 5. PAGINATION
             var items = await query
                 .Skip((queryParams.PageNumber - 1) * queryParams.PageSize)
                 .Take(queryParams.PageSize)
@@ -75,12 +73,24 @@ namespace QuanlyPhongtapGymFitnessClub.Repositories
 
         public async Task<User?> GetByIdAsync(int id)
         {
-            return await _db.Users.FirstOrDefaultAsync(u => u.Id == id && !u.IsDeleted);
+            return await _db.Users
+                .Include(u => u.AssignedTrainer)
+                .FirstOrDefaultAsync(u => u.Id == id && !u.IsDeleted);
         }
 
         public async Task<User?> GetByUsernameOrEmailAsync(string username, string email)
         {
-            return await _db.Users.FirstOrDefaultAsync(u => (u.Username == username || u.Email == email) && !u.IsDeleted);
+            return await _db.Users
+                .FirstOrDefaultAsync(u => (u.Username == username || u.Email == email) && !u.IsDeleted);
+        }
+
+        public async Task<MembershipPackage?> GetPackageByCodeAsync(string code)
+        {
+            if (string.IsNullOrWhiteSpace(code)) return null;
+            var normalized = code.Trim().ToLower();
+            return await _db.MembershipPackages
+                .AsNoTracking()
+                .FirstOrDefaultAsync(p => p.Code.ToLower() == normalized && p.IsActive);
         }
 
         public async Task AddAsync(User user)

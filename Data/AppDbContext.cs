@@ -19,6 +19,7 @@ namespace QuanlyPhongtapGymFitnessClub.Data
         public DbSet<Invoice> Invoices { get; set; }
         public DbSet<InvoiceItem> InvoiceItems { get; set; }
         public DbSet<StoredFile> StoredFiles { get; set; }
+        public DbSet<MembershipPackage> MembershipPackages { get; set; }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -36,6 +37,11 @@ namespace QuanlyPhongtapGymFitnessClub.Data
             // ── Unique Index: InvoiceCode không được trùng ──────────────────
             modelBuilder.Entity<Invoice>()
                 .HasIndex(i => i.InvoiceCode)
+                .IsUnique();
+
+            // ── Unique Index: Mã gói tập (Code) không được trùng ────────────
+            modelBuilder.Entity<MembershipPackage>()
+                .HasIndex(mp => mp.Code)
                 .IsUnique();
 
             // ── Decimal precision: tránh cảnh báo truncation ────────────────
@@ -59,9 +65,11 @@ namespace QuanlyPhongtapGymFitnessClub.Data
                 .Property(ii => ii.SubTotal)
                 .HasPrecision(18, 2);
 
+            modelBuilder.Entity<MembershipPackage>()
+                .Property(mp => mp.Price)
+                .HasPrecision(18, 2);
+
             // ── Quan hệ User (hội viên) ↔ Trainer (N-1) ────────────────────
-            // Nhiều User có thể thuộc về 1 Trainer
-            // Khi xóa Trainer → AssignedTrainerId của User = NULL (không mất data)
             modelBuilder.Entity<User>()
                 .HasOne(u => u.AssignedTrainer)
                 .WithMany(t => t.AssignedMembers)
@@ -69,8 +77,6 @@ namespace QuanlyPhongtapGymFitnessClub.Data
                 .OnDelete(DeleteBehavior.SetNull);
 
             // ── Quan hệ Invoice ↔ User (N-1) ────────────────────────────────
-            // Nhiều Invoice có thể thuộc về 1 User (nullable: khách vãng lai)
-            // Khi xóa User → Invoice.UserId = NULL
             modelBuilder.Entity<Invoice>()
                 .HasOne(i => i.User)
                 .WithMany()
@@ -78,8 +84,6 @@ namespace QuanlyPhongtapGymFitnessClub.Data
                 .OnDelete(DeleteBehavior.SetNull);
 
             // ── Quan hệ Invoice ↔ Staff (N-1) ────────────────────────────────
-            // Nhiều Invoice do 1 Staff tạo
-            // Khi xóa Staff → không cho xóa nếu còn hóa đơn (Restrict)
             modelBuilder.Entity<Invoice>()
                 .HasOne(i => i.Staff)
                 .WithMany()
@@ -87,7 +91,6 @@ namespace QuanlyPhongtapGymFitnessClub.Data
                 .OnDelete(DeleteBehavior.Restrict);
 
             // ── Quan hệ InvoiceItem ↔ Invoice (N-1) ─────────────────────────
-            // Xóa Invoice → xóa luôn tất cả InvoiceItems (Cascade)
             modelBuilder.Entity<InvoiceItem>()
                 .HasOne(ii => ii.Invoice)
                 .WithMany(i => i.Items)
@@ -95,7 +98,6 @@ namespace QuanlyPhongtapGymFitnessClub.Data
                 .OnDelete(DeleteBehavior.Cascade);
 
             // ── Quan hệ InvoiceItem ↔ Product (N-1) ─────────────────────────
-            // Khi xóa Product → không cho xóa nếu còn trong hóa đơn (Restrict)
             modelBuilder.Entity<InvoiceItem>()
                 .HasOne(ii => ii.Product)
                 .WithMany()

@@ -1,4 +1,5 @@
-﻿using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
 using QuanlyPhongtapGymFitnessClub.Data;
 using QuanlyPhongtapGymFitnessClub.DTOs;
 using QuanlyPhongtapGymFitnessClub.Models;
@@ -6,7 +7,7 @@ using QuanlyPhongtapGymFitnessClub.Models;
 namespace QuanlyPhongtapGymFitnessClub.Controllers
 {
     /// <summary>
-    /// API Quan ly San pham Gym (nuoc uong, supplement, phu kien)
+    /// API Quản lý Sản phẩm Gym (nước uống, supplement, phụ kiện)
     /// </summary>
     [ApiController]
     [Route("api/[controller]")]
@@ -19,9 +20,7 @@ namespace QuanlyPhongtapGymFitnessClub.Controllers
             _db = db;
         }
 
-        // ------------------------------------------------------------------------
         // READ ALL (GET) - api/products
-        // ------------------------------------------------------------------------
         [HttpGet]
         public ActionResult<List<Product>> GetAll(
             [FromQuery] string? search,
@@ -32,7 +31,7 @@ namespace QuanlyPhongtapGymFitnessClub.Controllers
 
             if (!string.IsNullOrWhiteSpace(search))
             {
-                var s = search.ToLower();
+                var s = search.Trim().ToLower();
                 query = query.Where(p => p.Name.ToLower().Contains(s)
                                       || (p.Description != null && p.Description.ToLower().Contains(s)));
             }
@@ -46,29 +45,25 @@ namespace QuanlyPhongtapGymFitnessClub.Controllers
             return Ok(query.OrderBy(p => p.Category).ThenBy(p => p.Name).ToList());
         }
 
-        // ------------------------------------------------------------------------
         // READ BY ID (GET) - api/products/{id}
-        // ------------------------------------------------------------------------
         [HttpGet("{id:int}")]
         public ActionResult<Product> GetById(int id)
         {
             var product = _db.Products.FirstOrDefault(p => p.Id == id);
 
             if (product == null)
-                return NotFound(new { message = $"Khong tim thay san pham co Id = {id}" });
+                return NotFound(new { message = $"Không tìm thấy sản phẩm có Id = {id}" });
 
             return Ok(product);
         }
 
-        // ------------------------------------------------------------------------
         // CREATE (POST) - api/products
-        // ------------------------------------------------------------------------
         [HttpPost]
         public ActionResult<Product> Create([FromBody] ProductCreateDto dto)
         {
             var product = new Product
             {
-                Name          = dto.Name,
+                Name          = dto.Name.Trim(),
                 Description   = dto.Description,
                 Price         = dto.Price,
                 StockQuantity = dto.StockQuantity,
@@ -84,18 +79,16 @@ namespace QuanlyPhongtapGymFitnessClub.Controllers
             return CreatedAtAction(nameof(GetById), new { id = product.Id }, product);
         }
 
-        // ------------------------------------------------------------------------
         // UPDATE (PUT) - api/products/{id}
-        // ------------------------------------------------------------------------
         [HttpPut("{id:int}")]
         public IActionResult Update(int id, [FromBody] ProductUpdateDto dto)
         {
             var product = _db.Products.FirstOrDefault(p => p.Id == id);
 
             if (product == null)
-                return NotFound(new { message = $"Khong tim thay san pham co Id = {id}" });
+                return NotFound(new { message = $"Không tìm thấy sản phẩm có Id = {id}" });
 
-            if (!string.IsNullOrWhiteSpace(dto.Name))     product.Name          = dto.Name;
+            if (!string.IsNullOrWhiteSpace(dto.Name))     product.Name          = dto.Name.Trim();
             if (dto.Description != null)                  product.Description   = dto.Description;
             if (dto.Price.HasValue)                       product.Price         = dto.Price.Value;
             if (dto.StockQuantity.HasValue)               product.StockQuantity = dto.StockQuantity.Value;
@@ -106,22 +99,20 @@ namespace QuanlyPhongtapGymFitnessClub.Controllers
 
             _db.SaveChanges();
 
-            return Ok(new { message = $"Cap nhat thanh cong san pham Id = {id}" });
+            return Ok(new { message = $"Cập nhật thành công sản phẩm Id = {id}" });
         }
 
-        // ------------------------------------------------------------------------
         // UPDATE STOCK (PATCH) - api/products/{id}/stock?quantity=10
-        // ------------------------------------------------------------------------
         [HttpPatch("{id:int}/stock")]
         public IActionResult UpdateStock(int id, [FromQuery] int quantity)
         {
             var product = _db.Products.FirstOrDefault(p => p.Id == id);
 
             if (product == null)
-                return NotFound(new { message = $"Khong tim thay san pham co Id = {id}" });
+                return NotFound(new { message = $"Không tìm thấy sản phẩm có Id = {id}" });
 
             if (product.StockQuantity + quantity < 0)
-                return BadRequest(new { message = $"So luong ton kho khong du. Hien co: {product.StockQuantity}, yeu cau giam: {Math.Abs(quantity)}" });
+                return BadRequest(new { message = $"Số lượng tồn kho không đủ. Hiện có: {product.StockQuantity}, yêu cầu giảm: {Math.Abs(quantity)}" });
 
             var oldStock = product.StockQuantity;
             product.StockQuantity += quantity;
@@ -130,32 +121,31 @@ namespace QuanlyPhongtapGymFitnessClub.Controllers
 
             return Ok(new
             {
-                message   = $"Da cap nhat kho san pham '{product.Name}'",
+                message   = $"Đã cập nhật kho sản phẩm '{product.Name}'",
                 productId = product.Id,
                 oldStock  = oldStock,
                 newStock  = product.StockQuantity
             });
         }
 
-        // ------------------------------------------------------------------------
         // DELETE - api/products/{id}
-        // ------------------------------------------------------------------------
+        [Authorize(Roles = "Admin")]
         [HttpDelete("{id:int}")]
         public IActionResult Delete(int id)
         {
             var product = _db.Products.FirstOrDefault(p => p.Id == id);
 
             if (product == null)
-                return NotFound(new { message = $"Khong tim thay san pham co Id = {id}" });
+                return NotFound(new { message = $"Không tìm thấy sản phẩm có Id = {id}" });
 
             bool isUsed = _db.InvoiceItems.Any(ii => ii.ProductId == id);
             if (isUsed)
-                return BadRequest(new { message = "Khong the xoa san pham da xuat hien trong hoa don. Ban co the cap nhat IsActive = false." });
+                return BadRequest(new { message = "Không thể xóa sản phẩm đã xuất hiện trong hóa đơn. Bạn có thể cập nhật IsActive = false." });
 
             _db.Products.Remove(product);
             _db.SaveChanges();
 
-            return Ok(new { message = $"Da xoa san pham Id = {id}" });
+            return Ok(new { message = $"Đã xóa sản phẩm Id = {id}" });
         }
     }
 }

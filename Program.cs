@@ -4,6 +4,7 @@ using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
 using QuanlyPhongtapGymFitnessClub.Data;
 using QuanlyPhongtapGymFitnessClub.Middleware;
+using QuanlyPhongtapGymFitnessClub.Models;
 using Serilog;
 using System.Text;
 
@@ -15,7 +16,7 @@ try
 {
     var builder = WebApplication.CreateBuilder(args);
 
-    // ================= CAU HINH SERILOG =================
+    // ================= CẤU HÌNH SERILOG =================
     builder.Host.UseSerilog((context, services, configuration) =>
     {
         configuration
@@ -24,18 +25,16 @@ try
             .Enrich.FromLogContext();
     });
 
-    // ================= 1. CAU HINH DATABASE & DEPENDENCY INJECTION =================
+    // ================= 1. CẤU HÌNH DATABASE & DEPENDENCY INJECTION =================
     var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
 
     builder.Services.AddDbContext<AppDbContext>(options =>
         options.UseSqlServer(connectionString));
 
-    // ================= CAU HINH JWT AUTHENTICATION =================
-    // 1. Doc thong tin JwtSettings tu appsettings.json
+    // ================= CẤU HÌNH JWT AUTHENTICATION =================
     var jwtSettings = builder.Configuration.GetSection("JwtSettings");
     var secretKey = jwtSettings["SecretKey"] ?? "Scretkey123456789123456789123456789123456789";
 
-    // 2. Cau hinh dich vu Authentication voi JwtBearer
     builder.Services.AddAuthentication(options =>
     {
         options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
@@ -55,7 +54,7 @@ try
         };
     });
 
-    // ================= 2. DANG KY CAC DICH VU KHAC =================
+    // ================= 2. ĐĂNG KÝ CÁC DỊCH VỤ KHÁC =================
     builder.Services.AddControllers()
         .AddJsonOptions(options =>
         {
@@ -69,7 +68,7 @@ try
         {
             Title = "Gym Fitness Club Management API",
             Version = "v1",
-            Description = "API Quan ly Phong tap Gym Fitness Club - Lap Trinh Web 2 (LTW2)"
+            Description = "API Quản lý Phòng tập Gym Fitness Club - Lập Trình Web 2 (LTW2)"
         });
 
         var xmlFilename = $"{System.Reflection.Assembly.GetExecutingAssembly().GetName().Name}.xml";
@@ -79,10 +78,10 @@ try
             options.IncludeXmlComments(xmlPath);
         }
 
-        // Cau hinh o khoa JWT Bearer cho Swagger UI (tu dong them tien to Bearer)
+        // Cấu hình ổ khóa JWT Bearer cho Swagger UI (tự động thêm tiền tố Bearer)
         options.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
         {
-            Description = "Nhap JWT token (Swagger se tu them tien to Bearer).",
+            Description = "Nhập JWT token (Swagger sẽ tự thêm tiền tố Bearer).",
             Name = "Authorization",
             In = ParameterLocation.Header,
             Type = SecuritySchemeType.Http,
@@ -99,7 +98,7 @@ try
         });
     });
 
-    // ================= DANG KY DEPENDENCY INJECTION (3-TIER REPOSITORY & SERVICE) =================
+    // ================= ĐĂNG KÝ DEPENDENCY INJECTION (3-TIER REPOSITORY & SERVICE) =================
     builder.Services.AddScoped<QuanlyPhongtapGymFitnessClub.Repositories.IFileRepository, QuanlyPhongtapGymFitnessClub.Repositories.FileRepository>();
     builder.Services.AddScoped<QuanlyPhongtapGymFitnessClub.Services.IFileService, QuanlyPhongtapGymFitnessClub.Services.FileService>();
     builder.Services.AddScoped<QuanlyPhongtapGymFitnessClub.Repositories.IAuthRepository, QuanlyPhongtapGymFitnessClub.Repositories.AuthRepository>();
@@ -109,7 +108,7 @@ try
     builder.Services.AddScoped<QuanlyPhongtapGymFitnessClub.Services.ITrainerService, QuanlyPhongtapGymFitnessClub.Services.TrainerService>();
     builder.Services.AddScoped<QuanlyPhongtapGymFitnessClub.Services.IStaffService, QuanlyPhongtapGymFitnessClub.Services.StaffService>();
 
-    // Cau hinh CORS (chi cho phep cac domain Frontend trong cau hinh, mac dinh http://localhost:3000)
+    // Cấu hình CORS (chỉ cho phép các domain Frontend trong cấu hình, mặc định http://localhost:3000)
     var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>()
         ?? new[] { "http://localhost:3000" };
 
@@ -125,15 +124,65 @@ try
 
     var app = builder.Build();
 
-    // ================= CAU HINH MIDDLEWARE PIPELINE =================
-    // Dat UseExceptionHandling va UseRequestLogging truoc Swagger/HTTPS/auth
+    // ================= SEED GÓI TẬP MẶC ĐỊNH NẾU BẢNG TRỐNG =================
+    using (var scope = app.Services.CreateScope())
+    {
+        try
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            if (db.Database.CanConnect() && !db.MembershipPackages.Any())
+            {
+                db.MembershipPackages.AddRange(
+                    new MembershipPackage
+                    {
+                        Code = "Basic",
+                        Name = "Gói Cơ Bản (Basic)",
+                        Price = 350000,
+                        DurationMonths = 1,
+                        IncludedPtSessions = 0,
+                        Description = "Tập luyện toàn thời gian tại khu vực máy tập tiêu chuẩn, sử dụng tủ đồ cá nhân và phòng tắm.",
+                        IsActive = true,
+                        CreatedAt = DateTime.UtcNow
+                    },
+                    new MembershipPackage
+                    {
+                        Code = "VIP",
+                        Name = "Gói Nâng Cao (VIP)",
+                        Price = 800000,
+                        DurationMonths = 3,
+                        IncludedPtSessions = 6,
+                        Description = "Đặc quyền 3 tháng tập không giới hạn, tặng kèm 6 buổi tập 1-kèm-1 cùng PT, miễn phí khăn tập và xông hơi.",
+                        IsActive = true,
+                        CreatedAt = DateTime.UtcNow
+                    },
+                    new MembershipPackage
+                    {
+                        Code = "Diamond",
+                        Name = "Gói Đặc Quyền (Diamond)",
+                        Price = 2500000,
+                        DurationMonths = 12,
+                        IncludedPtSessions = 24,
+                        Description = "Trọn gói 12 tháng VIP toàn câu lạc bộ, tặng 24 buổi PT chuyên sâu, đo InBody định kỳ và tư vấn dinh dưỡng cá nhân hóa.",
+                        IsActive = true,
+                        CreatedAt = DateTime.UtcNow
+                    }
+                );
+                db.SaveChanges();
+            }
+        }
+        catch (Exception seedEx)
+        {
+            Log.Warning(seedEx, "Bỏ qua bước seed MembershipPackages khi bảng chưa được migrate.");
+        }
+    }
+
+    // ================= CẤU HÌNH MIDDLEWARE PIPELINE =================
     app.UseExceptionHandling();
     app.UseRequestLogging();
 
     var swaggerEnabled = app.Environment.IsDevelopment()
         || builder.Configuration.GetValue<bool>("Swagger:Enabled");
 
-    // Bat Swagger trong Development (hoac khi Swagger:Enabled = true); an mac dinh tren Production de bao mat
     if (swaggerEnabled)
     {
         app.UseSwagger();
@@ -145,42 +194,42 @@ try
 
     app.UseRouting();
     app.UseCors("AllowFrontend");
-    app.UseHttpsRedirection();
+    if (!app.Environment.IsDevelopment())
+    {
+        app.UseHttpsRedirection();
+    }
 
-    // Bat buoc khai bao Authentication (Kiem tra ve) TRUOC Authorization (Kiem tra quyen)
     app.UseAuthentication();
     app.UseAuthorization();
 
     app.MapControllers();
 
-    // Tu dong chuyen huong trang chu sang Swagger khi Swagger duoc bat; nguoc lai tra health status
     app.MapGet("/", () => swaggerEnabled
         ? Results.Redirect("/swagger")
         : Results.Ok(new { status = "Running", environment = app.Environment.EnvironmentName }));
 
-    // Hien thi link Swagger va huong dan ro rang trong Terminal khi server khoi dong
     app.Lifetime.ApplicationStarted.Register(() =>
     {
         Console.WriteLine();
         Console.ForegroundColor = ConsoleColor.Green;
         Console.WriteLine("==================================================================");
-        Console.WriteLine("  GYM FITNESS CLUB MANAGEMENT API DA KHOI DONG THANH CONG!");
+        Console.WriteLine("  GYM FITNESS CLUB MANAGEMENT API ĐÃ KHỞI ĐỘNG THÀNH CÔNG!");
         Console.ForegroundColor = ConsoleColor.Cyan;
         var urls = app.Urls;
         if (urls.Any())
         {
             foreach (var url in urls)
             {
-                Console.WriteLine($"  >> Truy cap Swagger UI tai: {url.TrimEnd('/')}/swagger");
+                Console.WriteLine($"  >> Truy cập Swagger UI tại: {url.TrimEnd('/')}/swagger");
             }
         }
         else
         {
-            Console.WriteLine("  >> Truy cap Swagger UI tai: http://localhost:5089/swagger");
+            Console.WriteLine("  >> Truy cập Swagger UI tại: http://localhost:5089/swagger");
         }
         Console.ForegroundColor = ConsoleColor.Yellow;
-        Console.WriteLine("  [Tai khoan Admin]:  admin      | Mat khau: Admin@123");
-        Console.WriteLine("  [Tai khoan Member]: nguyenvana | Mat khau: password123");
+        Console.WriteLine("  [Tài khoản Admin]:  admin      | Mật khẩu: Admin@123");
+        Console.WriteLine("  [Tài khoản Member]: nguyenvana | Mật khẩu: password123");
         Console.ForegroundColor = ConsoleColor.Green;
         Console.WriteLine("==================================================================");
         Console.ResetColor();
@@ -189,9 +238,9 @@ try
 
     app.Run();
 }
-catch (Exception ex)
+catch (Exception ex) when (ex is not HostAbortedException)
 {
-    Log.Fatal(ex, "Ung dung dung bat thuong khi khoi dong.");
+    Log.Fatal(ex, "Ứng dụng dừng bất thường khi khởi động.");
 }
 finally
 {

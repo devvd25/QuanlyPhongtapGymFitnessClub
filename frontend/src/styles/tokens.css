@@ -1,0 +1,41 @@
+:root {
+  color-scheme: dark;
+
+  /* OLED Canvas & Surfaces */
+  --bg-canvas: #000000;
+  --bg-surface: #0b0c10;
+  --bg-card: #14161d;
+  --bg-card-elevated: #1b1e28;
+  --bg-input: #0f1117;
+
+  /* Borders */
+  --border-subtle: #242733;
+  --border-strong: #353a4d;
+
+  /* Brand & Energy Accents (Vibrant & Block-based) */
+  --color-primary: #f97316;
+  --color-primary-hover: #fb923c;
+  --color-on-primary: #0f172a;
+  --color-secondary: #0ea5e9;
+  --color-secondary-strong: #2563eb;
+
+  /* Semantic Status */
+  --color-success: #22c55e;
+  --color-warning: #f59e0b;
+  --color-danger: #ef4444;
+
+  /* Typography */
+  --text-primary: #f8fafc;
+  --text-secondary: #cbd5e1;
+  --text-muted: #a1a1aa;
+
+  /* Fonts */
+  --font-display: 'Barlow Condensed', system-ui, -apple-system, sans-serif;
+  --font-body: 'Barlow', system-ui, -apple-system, sans-serif;
+
+  /* Radius & Motion */
+  --radius-block: 0.75rem;
+  --radius-sm: 0.5rem;
+  --transition-fast: 150ms cubic-bezier(0.22, 1, 0.36, 1);
+  --transition-base: 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}

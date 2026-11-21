@@ -1,10 +1,10 @@
-﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 
 namespace QuanlyPhongtapGymFitnessClub.Models
 {
     /// <summary>
-    /// Model Ă„â€˜Ă¡ÂºÂ¡i diĂ¡Â»â€¡n cho HuĂ¡ÂºÂ¥n luyĂ¡Â»â€¡n viÄ‚Âªn cÄ‚Â¡ nhÄ‚Â¢n (Personal Trainer) trong phÄ‚Â²ng Gym
+    /// Model đại diện cho Huấn luyện viên cá nhân (Personal Trainer) trong phòng Gym
     /// </summary>
     public class Trainer
     {
@@ -46,7 +46,7 @@ namespace QuanlyPhongtapGymFitnessClub.Models
         public double Rating { get; set; } = 5.0;
 
         [Range(0, 10000000)]
-        public decimal HourlyRate { get; set; } = 300000; // GiÄ‚Â¡ thuÄ‚Âª PT / giĂ¡Â»Â (VND)
+        public decimal HourlyRate { get; set; } = 300000; // Giá thuê PT / giờ (VND)
 
         public int MaxMembers { get; set; } = 10;
 

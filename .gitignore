@@ -5,3 +5,6 @@ Logs/*.txt
 *.user
 *.suo
 .vs/
+frontend/node_modules/
+frontend/dist/
+frontend/.env.local

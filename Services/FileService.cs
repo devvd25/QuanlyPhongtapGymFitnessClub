@@ -9,10 +9,10 @@ namespace QuanlyPhongtapGymFitnessClub.Services
     {
         private readonly IFileRepository _fileRepository;
 
-        // Gioi han dung luong toi da 10 MB (10 * 1024 * 1024 bytes)
+        // Giới hạn dung lượng tối đa 10 MB (10 * 1024 * 1024 bytes)
         private const long MaxFileSizeBytes = 10 * 1024 * 1024;
 
-        // Danh sach duoi file hop le: anh (.jpg, .jpeg, .png, .gif, .webp), tai lieu .pdf va .docx
+        // Danh sách đuôi file hợp lệ: ảnh (.jpg, .jpeg, .png, .gif, .webp), tài liệu .pdf và .docx
         private static readonly string[] _allowedExtensions =
         {
             ".jpg", ".jpeg", ".png", ".gif", ".webp",
@@ -25,25 +25,28 @@ namespace QuanlyPhongtapGymFitnessClub.Services
             _fileRepository = fileRepository;
         }
 
+        public async Task<List<FileResponseDto>> GetAllFilesAsync()
+        {
+            return await _fileRepository.GetAllMetadataAsync();
+        }
+
         public async Task<FileResponseDto> UploadFileAsync(IFormFile file)
         {
             if (file == null || file.Length == 0)
             {
-                throw new ArgumentException("File tai len khong hop le hoac khong co du lieu.");
+                throw new ArgumentException("File tải lên không hợp lệ hoặc không có dữ liệu.");
             }
 
-            // 1. Kiem tra gioi han dung luong toi da 10MB
             if (file.Length > MaxFileSizeBytes)
             {
                 var fileSizeMb = Math.Round((double)file.Length / (1024 * 1024), 2);
-                throw new ArgumentException($"Dung luong file ({fileSizeMb}MB) vuot qua gioi han cho phep (toi da 10MB).");
+                throw new ArgumentException($"Dung lượng file ({fileSizeMb}MB) vượt quá giới hạn cho phép (tối đa 10MB).");
             }
 
-            // 2. Kiem tra dinh dang duoi file: chi cho phep anh, pdf, docx
             var extension = Path.GetExtension(file.FileName).ToLowerInvariant();
             if (string.IsNullOrEmpty(extension) || !_allowedExtensions.Contains(extension))
             {
-                throw new ArgumentException("Dinh dang file khong duoc ho tro. He thong chi cho phep tai len file anh (.jpg, .jpeg, .png, .gif, .webp), tai lieu .pdf va .docx.");
+                throw new ArgumentException("Định dạng file không được hỗ trợ. Hệ thống chỉ cho phép tải lên file ảnh (.jpg, .jpeg, .png, .gif, .webp), tài liệu .pdf và .docx.");
             }
 
             using var memoryStream = new MemoryStream();
@@ -52,7 +55,7 @@ namespace QuanlyPhongtapGymFitnessClub.Services
             var storedFile = new StoredFile
             {
                 FileName = Path.GetFileName(file.FileName),
-                ContentType = file.ContentType,
+                ContentType = string.IsNullOrWhiteSpace(file.ContentType) ? "application/octet-stream" : file.ContentType,
                 Content = memoryStream.ToArray(),
                 Length = file.Length
             };
@@ -63,6 +66,7 @@ namespace QuanlyPhongtapGymFitnessClub.Services
             {
                 Id = createdFile.Id,
                 FileName = createdFile.FileName,
+                ContentType = createdFile.ContentType,
                 Size = createdFile.Length,
                 UploadedAt = createdFile.UploadedAt
             };
@@ -79,6 +83,11 @@ namespace QuanlyPhongtapGymFitnessClub.Services
                 ContentType = file.ContentType,
                 FileName = file.FileName
             };
+        }
+
+        public async Task<bool> DeleteFileAsync(int id)
+        {
+            return await _fileRepository.DeleteAsync(id);
         }
     }
 }
