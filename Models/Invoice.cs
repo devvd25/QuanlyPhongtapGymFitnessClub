@@ -1,11 +1,10 @@
-﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 
 namespace QuanlyPhongtapGymFitnessClub.Models
 {
     /// <summary>
-    /// Model đại diện cho Hóa đơn bán hàng trong phòng Gym
-    /// Kết nối: Staff (thu ngân) → User (hội viên) → Product (qua InvoiceItems)
+    /// Model đại diện cho Hóa đơn hợp nhất trong phòng Gym (Bán lẻ POS + Đăng ký/Gia hạn Gói tập)
     /// </summary>
     public class Invoice
     {
@@ -13,27 +12,40 @@ namespace QuanlyPhongtapGymFitnessClub.Models
         [DatabaseGenerated(DatabaseGeneratedOption.Identity)]
         public int Id { get; set; }
 
-        /// <summary>Mã hóa đơn duy nhất (VD: INV-20260930-0001)</summary>
         [Required]
         [MaxLength(30)]
         public string InvoiceCode { get; set; } = string.Empty;
 
-        // ── KHÓA NGOẠI ───────────────────────────────────────────────────────
+        /// <summary>Loại hóa đơn: ProductSale, Membership, Renewal</summary>
+        [Required]
+        [MaxLength(30)]
+        public string InvoiceType { get; set; } = "ProductSale";
 
-        /// <summary>Hội viên mua hàng (nullable: khách vãng lai không có tài khoản)</summary>
         public int? UserId { get; set; }
         [ForeignKey("UserId")]
         public virtual User? User { get; set; }
 
-        /// <summary>Nhân viên tạo hóa đơn (thu ngân)</summary>
-        [Required]
-        public int StaffId { get; set; }
+        /// <summary>Nhân viên lập hóa đơn (nullable nếu hội viên tự thanh toán qua Portal/VietQR)</summary>
+        public int? StaffId { get; set; }
         [ForeignKey("StaffId")]
-        public virtual Staff Staff { get; set; } = null!;
+        public virtual Staff? Staff { get; set; }
 
-        // ── THÔNG TIN HÓA ĐƠN ────────────────────────────────────────────────
+        /// <summary>Gói tập liên kết (nếu hóa đơn thu phí gói tập/gia hạn)</summary>
+        public int? MembershipPackageId { get; set; }
+        [ForeignKey("MembershipPackageId")]
+        public virtual MembershipPackage? MembershipPackage { get; set; }
 
-        /// <summary>Tổng tiền hóa đơn (tính từ các InvoiceItems)</summary>
+        /// <summary>Mã khuyến mãi áp dụng (nếu có)</summary>
+        public int? PromoCodeId { get; set; }
+        [ForeignKey("PromoCodeId")]
+        public virtual PromoCode? PromoCode { get; set; }
+
+        [Range(0, double.MaxValue)]
+        public decimal SubTotalAmount { get; set; } = 0;
+
+        [Range(0, double.MaxValue)]
+        public decimal DiscountAmount { get; set; } = 0;
+
         [Required]
         [Range(0, double.MaxValue)]
         public decimal TotalAmount { get; set; } = 0;
@@ -43,6 +55,10 @@ namespace QuanlyPhongtapGymFitnessClub.Models
         [MaxLength(20)]
         public string PaymentMethod { get; set; } = "Cash";
 
+        /// <summary>Mã tham chiếu giao dịch ngân hàng / cổng thanh toán</summary>
+        [MaxLength(100)]
+        public string? PaymentReference { get; set; }
+
         /// <summary>Trạng thái: Pending, Paid, Cancelled</summary>
         [Required]
         [MaxLength(20)]
@@ -51,26 +67,17 @@ namespace QuanlyPhongtapGymFitnessClub.Models
         [MaxLength(500)]
         public string? Notes { get; set; }
 
-        /// <summary>Danh sách dòng sản phẩm trong hóa đơn này</summary>
         public virtual ICollection<InvoiceItem> Items { get; set; } = new List<InvoiceItem>();
 
         public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
         public DateTime? UpdatedAt { get; set; }
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
-
-    /// <summary>
-    /// Model đại diện cho 1 dòng sản phẩm trong Hóa đơn
-    /// Ví dụ: "2 lon Monster Energy × 35,000đ = 70,000đ"
-    /// </summary>
     public class InvoiceItem
     {
         [Key]
         [DatabaseGenerated(DatabaseGeneratedOption.Identity)]
         public int Id { get; set; }
-
-        // ── KHÓA NGOẠI ───────────────────────────────────────────────────────
 
         [Required]
         public int InvoiceId { get; set; }
@@ -82,9 +89,6 @@ namespace QuanlyPhongtapGymFitnessClub.Models
         [ForeignKey("ProductId")]
         public virtual Product Product { get; set; } = null!;
 
-        // ── THÔNG TIN DÒNG HÀNG ───────────────────────────────────────────────
-
-        /// <summary>Tên sản phẩm lưu cố định tại thời điểm mua (snapshot)</summary>
         [Required]
         [MaxLength(100)]
         public string ProductName { get; set; } = string.Empty;
@@ -93,11 +97,9 @@ namespace QuanlyPhongtapGymFitnessClub.Models
         [Range(1, 10000)]
         public int Quantity { get; set; } = 1;
 
-        /// <summary>Đơn giá tại thời điểm mua (snapshot, không đổi dù Product.Price thay đổi sau)</summary>
         [Required]
         public decimal UnitPrice { get; set; }
 
-        /// <summary>Thành tiền = Quantity × UnitPrice</summary>
         [Required]
         public decimal SubTotal { get; set; }
     }

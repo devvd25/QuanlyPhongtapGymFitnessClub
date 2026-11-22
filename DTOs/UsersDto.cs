@@ -2,7 +2,6 @@ using System.ComponentModel.DataAnnotations;
 
 namespace QuanlyPhongtapGymFitnessClub.DTOs
 {
-    // Enum: Danh sách các gói tập -> Swagger tạo Dropdown
     public enum MembershipPackageType
     {
         Basic,
@@ -10,7 +9,6 @@ namespace QuanlyPhongtapGymFitnessClub.DTOs
         Diamond
     }
 
-    // ================= 1. DTO ĐĂNG KÝ HỘI VIÊN MỚI =================
     public class UserRegisterDto
     {
         [Required(ErrorMessage = "Email là bắt buộc")]
@@ -61,7 +59,6 @@ namespace QuanlyPhongtapGymFitnessClub.DTOs
         public string MembershipPackage { get; set; } = "Basic";
     }
 
-    // ================= 2. DTO CẬP NHẬT THÔNG TIN HỘI VIÊN =================
     public class UserUpdateDto
     {
         [MaxLength(100, ErrorMessage = "Họ tên tối đa 100 ký tự")]
@@ -101,7 +98,6 @@ namespace QuanlyPhongtapGymFitnessClub.DTOs
         public bool? IsActive { get; set; }
     }
 
-    // ================= 3. DTO ĐĂNG NHẬP =================
     public class UserLoginDto
     {
         [Required(ErrorMessage = "Username là bắt buộc")]
@@ -113,15 +109,24 @@ namespace QuanlyPhongtapGymFitnessClub.DTOs
         public string Password { get; set; } = string.Empty;
     }
 
-    // ================= 4. DTO GIA HẠN / ĐỔI GÓI TẬP =================
     public class RenewMembershipDto
     {
         [Required(ErrorMessage = "Mã gói tập là bắt buộc")]
         [MaxLength(30)]
         public string PackageCode { get; set; } = "Basic";
+
+        /// <summary>Tự động lập hóa đơn doanh thu gói tập (mặc định true)</summary>
+        public bool CreateInvoice { get; set; } = true;
+
+        [MaxLength(20)]
+        public string PaymentMethod { get; set; } = "Transfer";
+
+        [MaxLength(30)]
+        public string? PromoCode { get; set; }
+
+        public int? StaffId { get; set; }
     }
 
-    // ================= 5. DTO TRẢ VỀ THÔNG TIN HỘI VIÊN =================
     public class UserResponseDto
     {
         public int Id { get; set; }
@@ -137,6 +142,7 @@ namespace QuanlyPhongtapGymFitnessClub.DTOs
         public string? HealthNotes { get; set; }
         public string? FitnessGoal { get; set; }
 
+        public string MemberCardCode { get; set; } = string.Empty;
         public string MembershipPackage { get; set; } = string.Empty;
         public string MembershipStatus { get; set; } = string.Empty;
         public DateTime? MembershipStartDate { get; set; }

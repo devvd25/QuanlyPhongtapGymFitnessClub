@@ -16,6 +16,9 @@ namespace QuanlyPhongtapGymFitnessClub.Models
         [MaxLength(50)]
         public string Username { get; set; } = string.Empty;
 
+        public byte[]? PasswordSalt { get; set; }
+        public byte[]? PasswordHash { get; set; }
+
         [Required]
         [MaxLength(100)]
         public string FullName { get; set; } = string.Empty;
@@ -37,20 +40,19 @@ namespace QuanlyPhongtapGymFitnessClub.Models
 
         [Required]
         [MaxLength(50)]
-        public string Specialty { get; set; } = "Gym"; // Gym, Fitness, Bodybuilding, Yoga, Boxing, Pilates
+        public string Specialty { get; set; } = "Gym";
 
         [MaxLength(200)]
-        public string Certifications { get; set; } = string.Empty; // NASM, ISSA, ACE...
+        public string Certifications { get; set; } = string.Empty;
 
         [Range(1.0, 5.0)]
         public double Rating { get; set; } = 5.0;
 
         [Range(0, 10000000)]
-        public decimal HourlyRate { get; set; } = 300000; // Giá thuê PT / giờ (VND)
+        public decimal HourlyRate { get; set; } = 300000;
 
         public int MaxMembers { get; set; } = 10;
 
-        // Relational properties
         public virtual ICollection<User> AssignedMembers { get; set; } = new List<User>();
 
         public bool IsActive { get; set; } = true;

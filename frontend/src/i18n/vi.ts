@@ -33,15 +33,28 @@ export interface TranslationDictionary {
     exportCsv: string;
     print: string;
   };
+  navGroups: {
+    operations: string;
+    customers: string;
+    commerce: string;
+    system: string;
+  };
   nav: {
     home: string;
     dashboard: string;
+    checkin: string;
+    checkinShort: string;
+    schedule: string;
     members: string;
     trainers: string;
     staffs: string;
     products: string;
     invoices: string;
+    promos: string;
+    equipments: string;
     files: string;
+    portal: string;
+    auditLogs: string;
     login: string;
     register: string;
     logout: string;
@@ -51,6 +64,22 @@ export interface TranslationDictionary {
     roleAdmin: string;
     roleMember: string;
     guestMode: string;
+  };
+  notifications: {
+    title: string;
+    markAllRead: string;
+    empty: string;
+    bellLabel: string;
+    markReadHint: string;
+  };
+  protected: {
+    defaultTitle: string;
+    loginRequiredTitle: string;
+    loginRequiredDesc: string;
+    loginCta: string;
+    forbiddenTitle: string;
+    forbiddenDesc: string;
+    backToDashboard: string;
   };
   landing: {
     badge: string;
@@ -105,12 +134,32 @@ export interface TranslationDictionary {
   dashboard: {
     title: string;
     subtitle: string;
+    kpiOccupancy: string;
     kpiMembers: string;
     kpiRevenue: string;
     kpiTrainerLoad: string;
     kpiOnDutyStaff: string;
     kpiLowStock: string;
     kpiFiles: string;
+    todayCheckInsSub: string;
+    monthlyRevenueSub: string;
+    expiringSoonSub: string;
+    activeClassesSub: string;
+    activePromosSub: string;
+    equipmentIssuesSub: string;
+    revenueTrendTitle: string;
+    revenueTrendSub: string;
+    days14: string;
+    filesCount: string;
+    equipmentIssuesBadge: string;
+    membershipSeries: string;
+    retailSeries: string;
+    expiringTitle: string;
+    handleNow: string;
+    memberCol: string;
+    phoneCol: string;
+    packageCol: string;
+    endDateCol: string;
     revenueChartTitle: string;
     inventoryChartTitle: string;
     recentInvoicesTitle: string;
@@ -173,6 +222,11 @@ export interface TranslationDictionary {
     bmiObese: string;
     renewButton: string;
     renewModalTitle: string;
+    renewPromoLabel: string;
+    renewApplyPromo: string;
+    renewCreateInvoice: string;
+    renewEstimatedTotal: string;
+    renewPromoInvalid: string;
     usePtButton: string;
     lastLoginAt: string;
   };
@@ -248,6 +302,8 @@ export interface TranslationDictionary {
     statusFilter: string;
     allStatuses: string;
     invoiceCode: string;
+    typeCol: string;
+    discountCol: string;
     staffCashier: string;
     memberCustomer: string;
     walkInCustomer: string;
@@ -266,6 +322,26 @@ export interface TranslationDictionary {
     deleteConfirm: string;
     createInvoiceSuccess: string;
     updateInvoiceSuccess: string;
+    packagePrefix: string;
+    discountLine: string;
+    vietQrTitle: string;
+    bankLabel: string;
+    accountNoLabel: string;
+    accountNameLabel: string;
+    amountLabel: string;
+    transferContentLabel: string;
+    confirmWebhookDemo: string;
+    alreadyPaidBadge: string;
+    invalidPromo: string;
+    atLeastOneItemOrPkg: string;
+    selfServiceCashier: string;
+    optionalPackageLabel: string;
+    noPackageOption: string;
+    promoLabel: string;
+    applyPromo: string;
+    subtotalShort: string;
+    discountShort: string;
+    printBrandHeader: string;
   };
   files: {
     title: string;
@@ -287,6 +363,194 @@ export interface TranslationDictionary {
     uploadSuccess: string;
     emptyFiles: string;
     deleteConfirm: string;
+  };
+  checkin: {
+    title: string;
+    subtitle: string;
+    liveOccupancy: string;
+    grantedToday: string;
+    deniedToday: string;
+    scanCardTitle: string;
+    identifierLabel: string;
+    accessZoneLabel: string;
+    zoneGymFloor: string;
+    zonePtSession: string;
+    zoneGroupClass: string;
+    verifyButton: string;
+    packageLabel: string;
+    daysLeftLabel: string;
+    daysUnit: string;
+    ptLeftLabel: string;
+    expiringWarning: string;
+    alreadyCheckedInBadge: string;
+    quickCheckOut: string;
+    currentlyInsideTitle: string;
+    noActiveCheckIns: string;
+    checkOutBtn: string;
+    recentLogsTitle: string;
+    colCardCode: string;
+    colMember: string;
+    colZone: string;
+    colStatus: string;
+    colCheckIn: string;
+    colCheckOut: string;
+    statusGranted: string;
+    statusDenied: string;
+  };
+  schedule: {
+    title: string;
+    subtitle: string;
+    bookPtBtn: string;
+    newClassBtn: string;
+    tabClasses: string;
+    tabPt: string;
+    slotsSuffix: string;
+    defaultDesc: string;
+    coachPrefix: string;
+    freeCoach: string;
+    fullBtn: string;
+    bookSpotBtn: string;
+    rosterBtn: string;
+    colTrainer: string;
+    colMember: string;
+    colTimeSlot: string;
+    colNotes: string;
+    colStatus: string;
+    colActions: string;
+    ptRemaining: string;
+    completePtBtn: string;
+    cancelBtn: string;
+    bookMemberModalTitle: string;
+    selectMemberLabel: string;
+    selectMemberPlaceholder: string;
+    confirmBookBtn: string;
+    createClassModalTitle: string;
+    classTitleLabel: string;
+    classCategoryLabel: string;
+    trainerLabel: string;
+    selectTrainerPlaceholder: string;
+    roomLabel: string;
+    startLabel: string;
+    endLabel: string;
+    maxCapLabel: string;
+    descLabel: string;
+    createClassBtn: string;
+    createPtModalTitle: string;
+    workoutNotesLabel: string;
+    workoutNotesPlaceholder: string;
+    bookPtSubmitBtn: string;
+    timeOrderError: string;
+    rosterModalTitle: string;
+    rosterEmpty: string;
+    markAttendedBtn: string;
+    cancelBookingBtn: string;
+    statusScheduled: string;
+    statusCompleted: string;
+    statusCancelled: string;
+    statusBooked: string;
+    statusAttended: string;
+  };
+  promos: {
+    title: string;
+    subtitle: string;
+    newPromoBtn: string;
+    statusActive: string;
+    statusPaused: string;
+    minOrder: string;
+    usedLabel: string;
+    usageUnit: string;
+    validUntil: string;
+    pauseBtn: string;
+    activateBtn: string;
+    createModalTitle: string;
+    codeLabel: string;
+    typeLabel: string;
+    typePercent: string;
+    typeFixed: string;
+    valueLabel: string;
+    minOrderLabel: string;
+    maxUsageLabel: string;
+    descLabel: string;
+    createBtn: string;
+    createdToast: string;
+    percentRangeError: string;
+    positiveValueError: string;
+  };
+  equipments: {
+    title: string;
+    subtitle: string;
+    addBtn: string;
+    filterLabel: string;
+    allStatuses: string;
+    statusOperational: string;
+    statusMaintenance: string;
+    statusBroken: string;
+    colCode: string;
+    colName: string;
+    colLocation: string;
+    colNextMaint: string;
+    colStatus: string;
+    colActions: string;
+    createModalTitle: string;
+    codeLabel: string;
+    nameLabel: string;
+    namePlaceholder: string;
+    categoryLabel: string;
+    brandLabel: string;
+    locationLabel: string;
+    notesLabel: string;
+    saveBtn: string;
+    createdToast: string;
+  };
+  auditLogs: {
+    title: string;
+    subtitle: string;
+    filterLabel: string;
+    allActions: string;
+    colTime: string;
+    colActor: string;
+    colAction: string;
+    colEntity: string;
+    colDetails: string;
+  };
+  portal: {
+    title: string;
+    subtitle: string;
+    digitalCardTitle: string;
+    cardInstruction: string;
+    staffCardSubtitle: string;
+    membershipExpiry: string;
+    ptSessionsLeft: string;
+    sessionsUnit: string;
+    renewCardTitle: string;
+    selectPackageLabel: string;
+    selectPackagePlaceholder: string;
+    promoLabel: string;
+    createVietQrBtn: string;
+    staffNoticeTitle: string;
+    staffNoticeDesc: string;
+    changePasswordTitle: string;
+    currentPasswordPlaceholder: string;
+    newPasswordPlaceholder: string;
+    updatePasswordBtn: string;
+    inbodyTitle: string;
+    inbodyEmpty: string;
+    weightSeries: string;
+    addMetricTitle: string;
+    heightLabel: string;
+    weightLabel: string;
+    bodyFatLabel: string;
+    notesLabel: string;
+    notesPlaceholder: string;
+    saveMetricBtn: string;
+    metricSavedToast: string;
+    vietQrCreatedToast: string;
+    vietQrModalTitle: string;
+    confirmWebhookBtn: string;
+    renewalNote: string;
+    roleLabel: string;
+    emailLabel: string;
+    phoneLabel: string;
   };
   enums: {
     gender: Record<'Male' | 'Female' | 'Other', string>;
@@ -362,15 +626,28 @@ export const viDict: TranslationDictionary = {
     exportCsv: 'Xuất CSV',
     print: 'In hóa đơn',
   },
+  navGroups: {
+    operations: 'Vận hành',
+    customers: 'Khách hàng & Nhân sự',
+    commerce: 'Thương mại & Kho',
+    system: 'Tài sản & Hệ thống',
+  },
   nav: {
     home: 'Trang chủ',
     dashboard: 'Tổng quan',
+    checkin: 'Check-in QR',
+    checkinShort: 'Check-in',
+    schedule: 'Lịch Lớp & PT',
     members: 'Hội viên',
     trainers: 'Huấn luyện viên',
     staffs: 'Nhân viên',
     products: 'Sản phẩm & Kho',
     invoices: 'Hóa đơn POS',
+    promos: 'Mã giảm giá',
+    equipments: 'Thiết bị',
     files: 'Tài liệu',
+    portal: 'Thẻ QR & Portal',
+    auditLogs: 'Nhật ký Audit',
     login: 'Đăng nhập',
     register: 'Đăng ký',
     logout: 'Đăng xuất',
@@ -380,6 +657,22 @@ export const viDict: TranslationDictionary = {
     roleAdmin: 'Quản trị viên (Admin)',
     roleMember: 'Hội viên (Member)',
     guestMode: 'Chế độ khách',
+  },
+  notifications: {
+    title: 'Thông báo',
+    markAllRead: 'Đọc hết',
+    empty: 'Không có thông báo mới.',
+    bellLabel: 'Mở danh sách thông báo',
+    markReadHint: 'Nhấn để đánh dấu đã đọc',
+  },
+  protected: {
+    defaultTitle: 'Quyền truy cập',
+    loginRequiredTitle: 'Yêu cầu đăng nhập',
+    loginRequiredDesc: 'Vui lòng đăng nhập để sử dụng chức năng này.',
+    loginCta: 'Đăng nhập ngay',
+    forbiddenTitle: 'Không đủ quyền truy cập',
+    forbiddenDesc: 'Trang này chỉ dành cho vai trò: {roles}. Tài khoản hiện tại của bạn là',
+    backToDashboard: 'Quay lại Bảng điều khiển',
   },
   landing: {
     badge: 'DỮ LIỆU THỜI GIAN THỰC TỪ SQL SERVER API',
@@ -435,12 +728,32 @@ export const viDict: TranslationDictionary = {
   dashboard: {
     title: 'BẢNG ĐIỀU KHIỂN VẬN HÀNH',
     subtitle: 'Tổng hợp số liệu trực tiếp từ các API của hệ thống Gym Fitness Club.',
+    kpiOccupancy: 'Đang tập trực tiếp',
     kpiMembers: 'Tổng hội viên',
     kpiRevenue: 'Doanh thu đã thanh toán',
     kpiTrainerLoad: 'Công suất học viên PT',
     kpiOnDutyStaff: 'Nhân viên đang trực ca',
     kpiLowStock: 'Sản phẩm sắp hết (< 10)',
     kpiFiles: 'Tài liệu đã lưu DB',
+    todayCheckInsSub: '{count} lượt vào hôm nay',
+    monthlyRevenueSub: 'Tháng này: {amount}',
+    expiringSoonSub: '{count} sắp hết hạn (<= 7 ngày)',
+    activeClassesSub: '{count} lớp nhóm đang mở',
+    activePromosSub: '{count} voucher đang chạy',
+    equipmentIssuesSub: '{count} thiết bị cần bảo trì',
+    revenueTrendTitle: 'Xu hướng Doanh thu 14 ngày (Gói tập vs Bán lẻ POS)',
+    revenueTrendSub: 'Gói tập: {membership} · Bán lẻ POS: {retail}',
+    days14: '14 ngày',
+    filesCount: '{count} tệp',
+    equipmentIssuesBadge: '{count} máy bảo trì',
+    membershipSeries: 'Gói tập & Gia hạn',
+    retailSeries: 'Bán lẻ POS',
+    expiringTitle: 'Hội viên sắp hết hạn trong 7 ngày tới (Cần chăm sóc gia hạn)',
+    handleNow: 'Xử lý ngay →',
+    memberCol: 'Hội viên',
+    phoneCol: 'SĐT',
+    packageCol: 'Gói tập',
+    endDateCol: 'Ngày hết hạn',
     revenueChartTitle: 'Doanh thu theo phương thức thanh toán',
     inventoryChartTitle: 'Tồn kho & số mặt hàng theo danh mục',
     recentInvoicesTitle: 'Hóa đơn gần đây nhất',
@@ -503,6 +816,11 @@ export const viDict: TranslationDictionary = {
     bmiObese: 'Béo phì',
     renewButton: 'Gia hạn / Đổi gói',
     renewModalTitle: 'Gia hạn hoặc Nâng cấp Gói tập',
+    renewPromoLabel: 'Mã giảm giá (tùy chọn)',
+    renewApplyPromo: 'Kiểm tra mã',
+    renewCreateInvoice: 'Tự động tạo hóa đơn doanh thu đã thanh toán',
+    renewEstimatedTotal: 'Tổng thanh toán dự kiến',
+    renewPromoInvalid: 'Mã giảm giá không hợp lệ.',
     usePtButton: 'Điểm danh PT (-1)',
     lastLoginAt: 'Đăng nhập gần nhất',
   },
@@ -578,6 +896,8 @@ export const viDict: TranslationDictionary = {
     statusFilter: 'Trạng thái hóa đơn',
     allStatuses: 'Tất cả trạng thái',
     invoiceCode: 'Mã hóa đơn',
+    typeCol: 'Loại hóa đơn',
+    discountCol: 'Giảm giá',
     staffCashier: 'Nhân viên thu ngân',
     memberCustomer: 'Hội viên mua hàng',
     walkInCustomer: 'Khách vãng lai (Không cần tài khoản)',
@@ -596,6 +916,26 @@ export const viDict: TranslationDictionary = {
     deleteConfirm: 'Bạn có chắc chắn muốn xóa hóa đơn "{name}" không? (Hệ thống sẽ hoàn lại tồn kho nếu hóa đơn chưa hủy)',
     createInvoiceSuccess: 'Tạo hóa đơn thành công và đã đồng bộ trừ tồn kho!',
     updateInvoiceSuccess: 'Cập nhật hóa đơn thành công!',
+    packagePrefix: 'Gói tập',
+    discountLine: 'Giảm giá ({code})',
+    vietQrTitle: 'Chuyển khoản VietQR',
+    bankLabel: 'Ngân hàng',
+    accountNoLabel: 'Số tài khoản',
+    accountNameLabel: 'Chủ tài khoản',
+    amountLabel: 'Số tiền',
+    transferContentLabel: 'Nội dung CK',
+    confirmWebhookDemo: 'Xác nhận Webhook đã nhận tiền (Demo)',
+    alreadyPaidBadge: 'Hóa đơn đã thanh toán',
+    invalidPromo: 'Mã giảm giá không hợp lệ.',
+    atLeastOneItemOrPkg: 'Vui lòng chọn ít nhất 1 gói tập hoặc 1 sản phẩm.',
+    selfServiceCashier: '-- Tự phục vụ / Không chọn --',
+    optionalPackageLabel: 'Bán / Gia hạn Gói tập (tùy chọn)',
+    noPackageOption: '-- Không kèm gói tập --',
+    promoLabel: 'Mã khuyến mãi (VD: WELCOME10, GYM100K)',
+    applyPromo: 'Áp dụng mã',
+    subtotalShort: 'Tạm tính',
+    discountShort: 'Giảm',
+    printBrandHeader: 'PHIẾU THU / HÓA ĐƠN THANH TOÁN',
   },
   files: {
     title: 'TRUNG TÂM TÀI LIỆU & TỆP TIN',
@@ -617,6 +957,194 @@ export const viDict: TranslationDictionary = {
     uploadSuccess: 'Tải tệp lên database thành công!',
     emptyFiles: 'Chưa có tệp nào trong bảng StoredFiles.',
     deleteConfirm: 'Bạn có chắc chắn muốn xóa tệp "{name}" khỏi Database không?',
+  },
+  checkin: {
+    title: 'KIỂM SOÁT RA VÀO & CHECK-IN QR',
+    subtitle: 'Quét mã QR / mã thẻ GYM-00001 / username / SĐT, theo dõi số người đang tập trực tiếp.',
+    liveOccupancy: 'Đang tập trong phòng',
+    grantedToday: 'Lượt vào hợp lệ hôm nay',
+    deniedToday: 'Bị từ chối hôm nay',
+    scanCardTitle: 'Quét thẻ / Nhập mã Check-in',
+    identifierLabel: 'Mã thẻ QR (VD: GYM-00001), Username hoặc SĐT',
+    accessZoneLabel: 'Khu vực tập',
+    zoneGymFloor: 'Khu tập tự do (Gym Floor)',
+    zonePtSession: 'Tập cùng HLV (PT Session)',
+    zoneGroupClass: 'Lớp học nhóm (Group Class)',
+    verifyButton: 'Kiểm tra thẻ & Mở cửa',
+    packageLabel: 'Gói tập',
+    daysLeftLabel: 'Còn lại',
+    daysUnit: 'ngày',
+    ptLeftLabel: 'Buổi PT',
+    expiringWarning: 'Thẻ sắp hết hạn! Nhắc hội viên gia hạn tại quầy.',
+    alreadyCheckedInBadge: 'Đang ở trong phòng tập',
+    quickCheckOut: 'Check-out ngay',
+    currentlyInsideTitle: 'Hội viên đang tập hiện tại',
+    noActiveCheckIns: 'Chưa có hội viên đang check-in.',
+    checkOutBtn: 'Check-out',
+    recentLogsTitle: 'Lịch sử Check-in / Check-out gần đây',
+    colCardCode: 'Mã thẻ',
+    colMember: 'Hội viên',
+    colZone: 'Khu vực',
+    colStatus: 'Trạng thái',
+    colCheckIn: 'Giờ vào',
+    colCheckOut: 'Giờ ra',
+    statusGranted: 'Cho phép',
+    statusDenied: 'Từ chối',
+  },
+  schedule: {
+    title: 'LỊCH LỚP HỌC NHÓM & ĐẶT LỊCH PT',
+    subtitle: 'Quản lý lớp Yoga/HIIT/Boxing chống quá tải sĩ số và lịch hẹn PT 1-kèm-1 tự động trừ buổi.',
+    bookPtBtn: 'Đặt lịch PT 1-1',
+    newClassBtn: 'Tạo lớp nhóm mới',
+    tabClasses: 'Lớp học nhóm ({count})',
+    tabPt: 'Lịch PT 1-kèm-1 ({count})',
+    slotsSuffix: 'chỗ',
+    defaultDesc: 'Lớp tập nhóm chuyên nghiệp cùng HLV.',
+    coachPrefix: 'HLV',
+    freeCoach: 'Tự do',
+    fullBtn: 'Đã đầy',
+    bookSpotBtn: 'Đặt chỗ',
+    rosterBtn: 'Điểm danh ({count})',
+    colTrainer: 'HLV',
+    colMember: 'Hội viên',
+    colTimeSlot: 'Khung giờ',
+    colNotes: 'Ghi chú giáo án',
+    colStatus: 'Trạng thái',
+    colActions: 'Thao tác',
+    ptRemaining: 'Còn {count} buổi PT',
+    completePtBtn: 'Hoàn thành (-1 PT)',
+    cancelBtn: 'Hủy',
+    bookMemberModalTitle: 'Chọn hội viên đặt chỗ lớp học',
+    selectMemberLabel: 'Hội viên',
+    selectMemberPlaceholder: '-- Chọn hội viên --',
+    confirmBookBtn: 'Xác nhận đặt chỗ',
+    createClassModalTitle: 'Tạo Lớp học Nhóm mới',
+    classTitleLabel: 'Tên lớp học',
+    classCategoryLabel: 'Bộ môn',
+    trainerLabel: 'Huấn luyện viên',
+    selectTrainerPlaceholder: '-- Chọn HLV --',
+    roomLabel: 'Phòng tập',
+    startLabel: 'Bắt đầu',
+    endLabel: 'Kết thúc',
+    maxCapLabel: 'Sĩ số tối đa',
+    descLabel: 'Mô tả',
+    createClassBtn: 'Tạo lớp học',
+    createPtModalTitle: 'Đặt lịch tập PT 1-kèm-1',
+    workoutNotesLabel: 'Giáo án / Ghi chú buổi tập',
+    workoutNotesPlaceholder: 'Push Day: Ngực & Vai, 60 phút',
+    bookPtSubmitBtn: 'Đặt lịch ngay',
+    timeOrderError: 'Thời gian kết thúc phải lớn hơn thời gian bắt đầu.',
+    rosterModalTitle: 'Danh sách học viên & Điểm danh',
+    rosterEmpty: 'Chưa có học viên nào đăng ký lớp này.',
+    markAttendedBtn: 'Có mặt',
+    cancelBookingBtn: 'Hủy chỗ',
+    statusScheduled: 'Đã đặt lịch',
+    statusCompleted: 'Hoàn thành',
+    statusCancelled: 'Đã hủy',
+    statusBooked: 'Đã giữ chỗ',
+    statusAttended: 'Đã điểm danh',
+  },
+  promos: {
+    title: 'MÃ GIẢM GIÁ & KHUYẾN MÃI (VOUCHERS)',
+    subtitle: 'Tạo mã giảm % hoặc tiền mặt áp dụng tự động tại quầy POS và khi gia hạn gói tập.',
+    newPromoBtn: 'Tạo mã khuyến mãi',
+    statusActive: 'Đang chạy',
+    statusPaused: 'Tạm tắt',
+    minOrder: 'Đơn tối thiểu',
+    usedLabel: 'Đã dùng',
+    usageUnit: 'lượt',
+    validUntil: 'Hạn đến',
+    pauseBtn: 'Tạm tắt',
+    activateBtn: 'Kích hoạt',
+    createModalTitle: 'Tạo Mã Khuyến Mãi mới',
+    codeLabel: 'Mã Voucher (VD: SUMMER20)',
+    typeLabel: 'Loại giảm giá',
+    typePercent: 'Phần trăm (%)',
+    typeFixed: 'Số tiền cố định (VNĐ)',
+    valueLabel: 'Giá trị giảm',
+    minOrderLabel: 'Đơn tối thiểu (VNĐ)',
+    maxUsageLabel: 'Số lượt dùng tối đa',
+    descLabel: 'Mô tả',
+    createBtn: 'Tạo mã',
+    createdToast: 'Đã tạo mã khuyến mãi mới!',
+    percentRangeError: 'Giảm giá theo phần trăm phải từ 1% đến 100%.',
+    positiveValueError: 'Giá trị giảm phải lớn hơn 0.',
+  },
+  equipments: {
+    title: 'QUẢN LÝ THIẾT BỊ & BẢO TRÌ PHÒNG TẬP',
+    subtitle: 'Theo dõi tài sản máy móc, trạng thái vận hành và lịch bảo trì định kỳ phòng Gym.',
+    addBtn: 'Thêm thiết bị',
+    filterLabel: 'Lọc theo trạng thái thiết bị',
+    allStatuses: 'Tất cả trạng thái',
+    statusOperational: 'Hoạt động tốt',
+    statusMaintenance: 'Đang bảo trì',
+    statusBroken: 'Đang hỏng',
+    colCode: 'Mã TB',
+    colName: 'Tên thiết bị',
+    colLocation: 'Khu vực',
+    colNextMaint: 'Bảo trì tiếp theo',
+    colStatus: 'Trạng thái',
+    colActions: 'Thao tác',
+    createModalTitle: 'Thêm Thiết bị mới',
+    codeLabel: 'Mã thiết bị',
+    nameLabel: 'Tên máy / thiết bị',
+    namePlaceholder: 'Máy chạy bộ Technogym',
+    categoryLabel: 'Phân loại',
+    brandLabel: 'Thương hiệu',
+    locationLabel: 'Vị trí đặt máy',
+    notesLabel: 'Ghi chú',
+    saveBtn: 'Lưu thiết bị',
+    createdToast: 'Đã thêm thiết bị mới!',
+  },
+  auditLogs: {
+    title: 'NHẬT KÝ KIỂM TOÁN HỆ THỐNG (AUDIT LOGS)',
+    subtitle: 'Ghi vết toàn bộ thao tác quan trọng (tạo/hủy/xóa hóa đơn, gia hạn, check-in, xóa dữ liệu) dành cho Admin.',
+    filterLabel: 'Lọc theo loại hành động',
+    allActions: 'Tất cả hành động',
+    colTime: 'Thời gian',
+    colActor: 'Người thực hiện',
+    colAction: 'Hành động',
+    colEntity: 'Đối tượng',
+    colDetails: 'Chi tiết',
+  },
+  portal: {
+    title: 'CỔNG THÔNG TIN HỘI VIÊN & THẺ QR',
+    subtitle: 'Thẻ hội viên QR điện tử check-in, biểu đồ tiến độ InBody/BMI, tự gia hạn VietQR và đổi mật khẩu.',
+    digitalCardTitle: 'Thẻ Điện tử Cá nhân',
+    cardInstruction: 'Đưa mã QR này cho lễ tân tại mục Check-in để vào phòng tập',
+    staffCardSubtitle: 'Thẻ định danh nội bộ dành cho tài khoản quản trị / nhân sự',
+    membershipExpiry: 'Hạn thẻ tập',
+    ptSessionsLeft: 'Buổi PT còn lại',
+    sessionsUnit: 'buổi',
+    renewCardTitle: 'Gia hạn / Nâng cấp Gói tập qua VietQR',
+    selectPackageLabel: 'Chọn gói tập',
+    selectPackagePlaceholder: '-- Chọn gói tập --',
+    promoLabel: 'Mã giảm giá (VD: WELCOME10, GYM100K)',
+    createVietQrBtn: 'Tạo mã VietQR thanh toán ngay',
+    staffNoticeTitle: 'Hồ sơ tài khoản Quản trị / Nhân sự',
+    staffNoticeDesc: 'Tài khoản của bạn thuộc nhóm vận hành. Chức năng tự gia hạn gói tập và theo dõi InBody chỉ hiển thị cho tài khoản Hội viên (Member).',
+    changePasswordTitle: 'Đổi mật khẩu tài khoản',
+    currentPasswordPlaceholder: 'Mật khẩu hiện tại',
+    newPasswordPlaceholder: 'Mật khẩu mới (>= 6 ký tự)',
+    updatePasswordBtn: 'Cập nhật mật khẩu',
+    inbodyTitle: 'Tiến độ Thể hình & InBody (Cân nặng / BMI)',
+    inbodyEmpty: 'Chưa có dữ liệu đo InBody. Hãy nhập mốc đầu tiên bên cạnh!',
+    weightSeries: 'Cân nặng (kg)',
+    addMetricTitle: 'Ghi nhận chỉ số mới',
+    heightLabel: 'Chiều cao (cm)',
+    weightLabel: 'Cân nặng (kg)',
+    bodyFatLabel: '% Mỡ cơ thể (tùy chọn)',
+    notesLabel: 'Ghi chú',
+    notesPlaceholder: 'Tuần 4 giảm mỡ...',
+    saveMetricBtn: 'Lưu chỉ số InBody',
+    metricSavedToast: 'Đã lưu chỉ số cơ thể InBody!',
+    vietQrCreatedToast: 'Đã tạo mã chuyển khoản VietQR! Quét để thanh toán.',
+    vietQrModalTitle: 'Thanh toán VietQR',
+    confirmWebhookBtn: 'Mô phỏng Webhook xác nhận đã chuyển khoản',
+    renewalNote: 'Tự gia hạn gói tập qua Member Portal (VietQR)',
+    roleLabel: 'Vai trò',
+    emailLabel: 'Email',
+    phoneLabel: 'Số điện thoại',
   },
   enums: {
     gender: {

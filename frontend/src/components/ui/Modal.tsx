@@ -45,7 +45,7 @@ export function Modal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
+      className="print-modal-overlay fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
       role="presentation"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
@@ -57,9 +57,9 @@ export function Modal({
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className={`flex max-h-[90dvh] w-full flex-col rounded-xl border border-[var(--border-strong)] bg-[var(--bg-card)] shadow-2xl ${maxWidthClass}`}
+        className={`print-modal-dialog flex max-h-[90dvh] w-full flex-col rounded-xl border border-[var(--border-strong)] bg-[var(--bg-card)] shadow-2xl ${maxWidthClass}`}
       >
-        <div className="flex items-center justify-between border-b border-[var(--border-subtle)] px-5 py-4">
+        <div className="no-print flex items-center justify-between border-b border-[var(--border-subtle)] px-5 py-4">
           <h2 id={titleId} className="font-display text-2xl font-bold uppercase text-white">
             {title}
           </h2>
@@ -72,7 +72,7 @@ export function Modal({
             <X className="h-5 w-5" aria-hidden="true" />
           </button>
         </div>
-        <div className="overflow-y-auto p-5">{children}</div>
+        <div className="print-modal-body overflow-y-auto p-5">{children}</div>
       </div>
     </div>
   );

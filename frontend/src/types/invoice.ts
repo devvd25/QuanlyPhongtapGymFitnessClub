@@ -16,12 +16,19 @@ export interface InvoiceItemResponseDto {
 export interface InvoiceResponseDto {
   id: number;
   invoiceCode: string;
+  invoiceType?: string;
   userId?: number | null;
   userFullName?: string | null;
-  staffId: number;
+  staffId?: number | null;
   staffFullName: string;
+  membershipPackageId?: number | null;
+  membershipPackageName?: string | null;
+  promoCode?: string | null;
+  subTotalAmount?: number;
+  discountAmount?: number;
   totalAmount: number;
   paymentMethod: string;
+  paymentReference?: string | null;
   status: string;
   notes?: string | null;
   items: InvoiceItemResponseDto[];
@@ -34,9 +41,13 @@ export interface InvoiceItemCreateDto {
 }
 
 export interface InvoiceCreateDto {
+  invoiceType?: string;
   userId?: number | null;
-  staffId: number;
+  staffId?: number | null;
+  membershipPackageId?: number | null;
+  promoCode?: string | null;
   paymentMethod: string;
+  status?: string;
   notes?: string | null;
   items: InvoiceItemCreateDto[];
 }
@@ -44,5 +55,6 @@ export interface InvoiceCreateDto {
 export interface InvoiceUpdateDto {
   status?: string;
   paymentMethod?: string;
+  paymentReference?: string;
   notes?: string | null;
 }

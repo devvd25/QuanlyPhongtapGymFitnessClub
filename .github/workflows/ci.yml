@@ -1,0 +1,41 @@
+name: PulseFit CI (Backend + Frontend)
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Restore & Build Backend
+        run: dotnet build QuanlyPhongtapGymFitnessClub.csproj --configuration Release
+      - name: Run Backend xUnit Tests
+        run: dotnet test tests/QuanlyPhongtapGymFitnessClub.Tests/QuanlyPhongtapGymFitnessClub.Tests.csproj --configuration Release
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install dependencies
+        run: npm ci
+      - name: Run Vitest unit tests
+        run: npm test
+      - name: Build production bundle
+        run: npm run build

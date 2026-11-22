@@ -1,5 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
+using Microsoft.EntityFrameworkCore;
+using QuanlyPhongtapGymFitnessClub.Data;
 using QuanlyPhongtapGymFitnessClub.DTOs;
 using QuanlyPhongtapGymFitnessClub.DTOs.Common;
 using QuanlyPhongtapGymFitnessClub.Models;
@@ -7,16 +9,15 @@ using QuanlyPhongtapGymFitnessClub.Repositories;
 
 namespace QuanlyPhongtapGymFitnessClub.Services
 {
-    /// <summary>
-    /// Lớp Service xử lý logic nghiệp vụ cho Hội viên (Users)
-    /// </summary>
     public class UserService : IUserService
     {
         private readonly IUserRepository _userRepo;
+        private readonly AppDbContext _db;
 
-        public UserService(IUserRepository userRepo)
+        public UserService(IUserRepository userRepo, AppDbContext db)
         {
             _userRepo = userRepo;
+            _db = db;
         }
 
         public async Task<PagedResult<UserResponseDto>> GetAllAsync(UserQueryParameters queryParams)
@@ -80,6 +81,28 @@ namespace QuanlyPhongtapGymFitnessClub.Services
 
             await _userRepo.AddAsync(newUser);
             await _userRepo.SaveChangesAsync();
+
+            // Gán mã thẻ hội viên QR duy nhất
+            newUser.MemberCardCode = $"GYM-{newUser.Id:D5}";
+            _userRepo.Update(newUser);
+
+            // Nếu có chỉ số chiều cao & cân nặng ban đầu -> ghi nhận mốc BodyMetric đầu tiên
+            if (newUser.HeightCm.HasValue && newUser.WeightKg.HasValue && newUser.HeightCm > 0 && newUser.WeightKg > 0)
+            {
+                double hM = newUser.HeightCm.Value / 100.0;
+                double bmi = Math.Round(newUser.WeightKg.Value / (hM * hM), 1);
+                _db.BodyMetrics.Add(new BodyMetric
+                {
+                    UserId     = newUser.Id,
+                    RecordedAt = DateTime.UtcNow,
+                    HeightCm   = newUser.HeightCm.Value,
+                    WeightKg   = newUser.WeightKg.Value,
+                    Bmi        = bmi,
+                    Notes      = "Chỉ số ban đầu khi đăng ký hội viên"
+                });
+            }
+
+            await _db.SaveChangesAsync();
 
             return (true, "Đăng ký hội viên thành công!", MapToResponseDto(newUser));
         }
@@ -145,9 +168,43 @@ namespace QuanlyPhongtapGymFitnessClub.Services
 
             var packageCode = string.IsNullOrWhiteSpace(request.PackageCode) ? user.MembershipPackage : request.PackageCode.Trim();
             var pkg = await _userRepo.GetPackageByCodeAsync(packageCode);
-            int durationMonths = pkg?.DurationMonths ?? GetDefaultDurationMonths(packageCode);
-            int includedPt = pkg?.IncludedPtSessions ?? GetDefaultPtSessions(packageCode);
-            string resolvedCode = pkg?.Code ?? packageCode;
+            if (pkg == null)
+            {
+                return (false, $"Gói tập '{packageCode}' không tồn tại hoặc đã ngừng cung cấp.", null);
+            }
+
+            int durationMonths = pkg.DurationMonths;
+            int includedPt = pkg.IncludedPtSessions;
+            string resolvedCode = pkg.Code;
+            decimal pkgPrice = pkg.Price;
+
+            // Xác thực mã khuyến mãi trước khi thay đổi dữ liệu
+            decimal discount = 0;
+            PromoCode? appliedPromo = null;
+            if (request.CreateInvoice && !string.IsNullOrWhiteSpace(request.PromoCode))
+            {
+                var codeUpper = request.PromoCode.Trim().ToUpperInvariant();
+                appliedPromo = await _db.PromoCodes.FirstOrDefaultAsync(p => p.Code.ToUpper() == codeUpper);
+                var now = DateTime.UtcNow;
+
+                if (appliedPromo == null || !appliedPromo.IsActive || now < appliedPromo.ValidFrom || now > appliedPromo.ValidTo)
+                {
+                    return (false, $"Mã khuyến mãi '{codeUpper}' không hợp lệ hoặc đã hết hạn.", null);
+                }
+                if (appliedPromo.UsedCount >= appliedPromo.MaxUsage)
+                {
+                    return (false, $"Mã khuyến mãi '{codeUpper}' đã hết lượt sử dụng.", null);
+                }
+                if (pkgPrice < appliedPromo.MinOrderAmount)
+                {
+                    return (false, $"Đơn hàng tối thiểu {appliedPromo.MinOrderAmount:N0} VNĐ mới được dùng mã '{codeUpper}'.", null);
+                }
+
+                discount = appliedPromo.DiscountType == "Percent"
+                    ? Math.Round(pkgPrice * appliedPromo.DiscountValue / 100m, 0)
+                    : Math.Min(pkgPrice, appliedPromo.DiscountValue);
+                appliedPromo.UsedCount += 1;
+            }
 
             var baseDate = (user.MembershipEndDate.HasValue && user.MembershipEndDate.Value > DateTime.UtcNow)
                 ? user.MembershipEndDate.Value
@@ -162,10 +219,37 @@ namespace QuanlyPhongtapGymFitnessClub.Services
             user.MembershipStatus    = "Active";
             user.MembershipEndDate   = baseDate.AddMonths(durationMonths);
             user.RemainingPtSessions += includedPt;
+            if (string.IsNullOrWhiteSpace(user.MemberCardCode))
+                user.MemberCardCode = $"GYM-{user.Id:D5}";
             user.UpdatedAt           = DateTime.UtcNow;
 
             _userRepo.Update(user);
-            await _userRepo.SaveChangesAsync();
+
+            // Tự động ghi nhận hóa đơn doanh thu gói tập
+            if (request.CreateInvoice)
+            {
+                var finalTotal = Math.Max(0, pkgPrice - discount);
+                var invCode = $"INV-{DateTime.UtcNow:yyyyMMdd}-{Guid.NewGuid().ToString("N")[..6].ToUpperInvariant()}";
+
+                _db.Invoices.Add(new Invoice
+                {
+                    InvoiceCode         = invCode,
+                    InvoiceType         = "Renewal",
+                    UserId              = user.Id,
+                    StaffId             = request.StaffId,
+                    MembershipPackageId = pkg.Id,
+                    PromoCodeId         = appliedPromo?.Id,
+                    SubTotalAmount      = pkgPrice,
+                    DiscountAmount      = discount,
+                    TotalAmount         = finalTotal,
+                    PaymentMethod       = string.IsNullOrWhiteSpace(request.PaymentMethod) ? "Transfer" : request.PaymentMethod,
+                    Status              = "Paid",
+                    Notes               = $"Gia hạn / nâng cấp gói {resolvedCode} (+{durationMonths} tháng, +{includedPt} buổi PT)",
+                    CreatedAt           = DateTime.UtcNow
+                });
+            }
+
+            await _db.SaveChangesAsync();
 
             return (true, $"Đã gia hạn gói '{resolvedCode}' (+{durationMonths} tháng, +{includedPt} buổi PT) cho hội viên {user.FullName}.", MapToResponseDto(user));
         }
@@ -206,7 +290,6 @@ namespace QuanlyPhongtapGymFitnessClub.Services
             return (true, $"Điểm danh PT thành công! Hội viên {user.FullName} còn {user.RemainingPtSessions} buổi PT.", MapToResponseDto(user));
         }
 
-        // ================= HELPER METHODS =================
         private static int GetDefaultDurationMonths(string code) => code.ToUpperInvariant() switch
         {
             "DIAMOND" => 12,
@@ -245,6 +328,7 @@ namespace QuanlyPhongtapGymFitnessClub.Services
                 WeightKg            = user.WeightKg,
                 HealthNotes         = user.HealthNotes,
                 FitnessGoal         = user.FitnessGoal,
+                MemberCardCode      = string.IsNullOrWhiteSpace(user.MemberCardCode) ? $"GYM-{user.Id:D5}" : user.MemberCardCode,
                 MembershipPackage   = user.MembershipPackage,
                 MembershipStatus    = effectiveStatus,
                 MembershipStartDate = user.MembershipStartDate,

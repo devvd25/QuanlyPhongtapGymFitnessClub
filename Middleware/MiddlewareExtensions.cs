@@ -11,6 +11,10 @@ namespace QuanlyPhongtapGymFitnessClub.Middleware
         {
             return app.UseMiddleware<RequestLoggingMiddleware>();
         }
+
+        public static IApplicationBuilder UseSecurityHeaders(this IApplicationBuilder app)
+        {
+            return app.UseMiddleware<SecurityHeadersMiddleware>();
+        }
     }
 }
-

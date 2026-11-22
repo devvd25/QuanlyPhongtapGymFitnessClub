@@ -1,19 +1,22 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Download, Eye, Pencil, Plus, Printer, Receipt, Search, Trash2 } from 'lucide-react';
+import { Download, Eye, Pencil, Plus, Printer, QrCode, Receipt, Search, Tag, Trash2 } from 'lucide-react';
 import { useLanguage } from '../i18n/LanguageContext';
 import { useAuth } from '../context/AuthContext';
 import { invoicesApi } from '../api/invoicesApi';
 import { staffsApi } from '../api/staffsApi';
 import { usersApi } from '../api/usersApi';
 import { productsApi } from '../api/productsApi';
+import { packagesApi } from '../api/packagesApi';
+import { paymentsApi, promoCodesApi } from '../api/startupApi';
 import { ApiError } from '../api/http';
 import {
   INVOICE_STATUSES,
   PAYMENT_METHODS,
   type InvoiceResponseDto,
 } from '../types/invoice';
-import { exportToCsv, formatCurrencyVnd, formatDateTime } from '../utils/format';
+import type { VietQrResponse } from '../types/startup';
+import { exportToCsv, formatCurrencyVnd, formatDateTime, formatPackageOptionLabel } from '../utils/format';
 import { AppShell } from '../components/layout/AppShell';
 import { BlockCard } from '../components/ui/BlockCard';
 import { Button } from '../components/ui/Button';
@@ -35,6 +38,7 @@ export function InvoicesPage() {
   const [editing, setEditing] = useState<InvoiceResponseDto | null>(null);
   const [deleting, setDeleting] = useState<InvoiceResponseDto | null>(null);
   const [posOpen, setPosOpen] = useState(false);
+  const [vietQr, setVietQr] = useState<VietQrResponse | null>(null);
 
   const invoicesQuery = useQuery({
     queryKey: ['invoices', { search, status }],
@@ -52,12 +56,34 @@ export function InvoicesPage() {
       setDeleting(null);
       queryClient.invalidateQueries({ queryKey: ['invoices'] });
       queryClient.invalidateQueries({ queryKey: ['products'] });
+      queryClient.invalidateQueries({ queryKey: ['promos'] });
       queryClient.invalidateQueries({ queryKey: ['dashboard'] });
     },
     onError: (err) => {
       const msg = err instanceof ApiError ? err.message : t.common.networkError;
       showToast('error', msg, err instanceof ApiError ? err.traceId : undefined);
     },
+  });
+
+  const openVietQr = async (invoiceId: number) => {
+    try {
+      const qr = await paymentsApi.getVietQr(invoiceId);
+      setVietQr(qr);
+    } catch (err) {
+      showToast('error', err instanceof ApiError ? err.message : t.common.networkError);
+    }
+  };
+
+  const confirmWebhookMutation = useMutation({
+    mutationFn: (qr: VietQrResponse) =>
+      paymentsApi.triggerWebhook({ invoiceCode: qr.invoiceCode, paidAmount: qr.amount }),
+    onSuccess: (res) => {
+      showToast('success', res.message);
+      setVietQr(null);
+      queryClient.invalidateQueries({ queryKey: ['invoices'] });
+      queryClient.invalidateQueries({ queryKey: ['analytics'] });
+    },
+    onError: (err) => showToast('error', err instanceof ApiError ? err.message : t.common.networkError),
   });
 
   const invoices = invoicesQuery.data ?? [];
@@ -67,18 +93,22 @@ export function InvoicesPage() {
       `invoices-${new Date().toISOString().slice(0, 10)}.csv`,
       [
         t.invoices.invoiceCode,
+        t.invoices.typeCol,
         t.invoices.memberCustomer,
         t.invoices.staffCashier,
         t.invoices.paymentMethod,
+        t.invoices.discountCol,
         t.invoices.totalAmount,
         t.common.status,
         t.files.uploadedAt,
       ],
       invoices.map((inv) => [
         inv.invoiceCode,
+        inv.invoiceType ?? 'ProductSale',
         inv.userFullName ?? t.invoices.walkInCustomer,
         inv.staffFullName,
         inv.paymentMethod,
+        inv.discountAmount ?? 0,
         inv.totalAmount,
         inv.status,
         inv.createdAt,
@@ -172,37 +202,43 @@ export function InvoicesPage() {
             <table className="w-full text-left text-sm">
               <thead>
                 <tr className="border-b border-[var(--border-subtle)] text-xs uppercase text-[var(--text-muted)]">
-                  <th className="py-3 pr-3">{t.invoices.invoiceCode}</th>
-                  <th className="py-3 pr-3">{t.invoices.memberCustomer}</th>
-                  <th className="py-3 pr-3">{t.invoices.staffCashier}</th>
-                  <th className="py-3 pr-3">{t.invoices.paymentMethod}</th>
-                  <th className="py-3 pr-3">{t.invoices.totalAmount}</th>
-                  <th className="py-3 pr-3">{t.common.status}</th>
-                  <th className="py-3 pr-3">{t.files.uploadedAt}</th>
-                  <th className="py-3 text-right">{t.common.actions}</th>
+                  <th className="whitespace-nowrap py-3 pr-3">{t.invoices.invoiceCode}</th>
+                  <th className="whitespace-nowrap py-3 pr-3">{t.invoices.memberCustomer}</th>
+                  <th className="whitespace-nowrap py-3 pr-3">{t.invoices.staffCashier}</th>
+                  <th className="whitespace-nowrap py-3 pr-3">{t.invoices.paymentMethod}</th>
+                  <th className="whitespace-nowrap py-3 pr-3">{t.invoices.totalAmount}</th>
+                  <th className="whitespace-nowrap py-3 pr-3">{t.common.status}</th>
+                  <th className="whitespace-nowrap py-3 pr-3">{t.files.uploadedAt}</th>
+                  <th className="whitespace-nowrap py-3 text-right">{t.common.actions}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[var(--border-subtle)]">
                 {invoices.map((inv) => (
                   <tr key={inv.id} className="hover:bg-[var(--bg-card-elevated)]/60">
-                    <td className="py-3 pr-3 font-semibold text-white tabular-nums">
-                      {inv.invoiceCode}
+                    <td className="whitespace-nowrap py-3 pr-3">
+                      <p className="font-semibold text-white tabular-nums">{inv.invoiceCode}</p>
+                      <p className="text-[11px] text-[var(--text-muted)]">
+                        {inv.invoiceType || 'ProductSale'}
+                        {inv.promoCode ? ` · ${inv.promoCode}` : ''}
+                      </p>
                     </td>
-                    <td className="py-3 pr-3 text-[var(--text-secondary)]">
+                    <td className="whitespace-nowrap py-3 pr-3 text-[var(--text-secondary)]">
                       {inv.userFullName ?? t.invoices.walkInCustomer}
                     </td>
-                    <td className="py-3 pr-3 text-[var(--text-muted)]">{inv.staffFullName}</td>
-                    <td className="py-3 pr-3">
+                    <td className="whitespace-nowrap py-3 pr-3 text-[var(--text-muted)]">
+                      {inv.staffFullName}
+                    </td>
+                    <td className="whitespace-nowrap py-3 pr-3">
                       <Badge tone="secondary">
                         {t.enums.paymentMethod[
                           inv.paymentMethod as keyof typeof t.enums.paymentMethod
                         ] ?? inv.paymentMethod}
                       </Badge>
                     </td>
-                    <td className="py-3 pr-3 font-bold tabular-nums text-[var(--color-primary)]">
+                    <td className="whitespace-nowrap py-3 pr-3 font-bold tabular-nums text-[var(--color-primary)]">
                       {formatCurrencyVnd(inv.totalAmount, lang)}
                     </td>
-                    <td className="py-3 pr-3">
+                    <td className="whitespace-nowrap py-3 pr-3">
                       <Badge
                         tone={
                           inv.status === 'Paid'
@@ -217,11 +253,20 @@ export function InvoicesPage() {
                         ] ?? inv.status}
                       </Badge>
                     </td>
-                    <td className="py-3 pr-3 text-xs tabular-nums text-[var(--text-muted)]">
+                    <td className="whitespace-nowrap py-3 pr-3 text-xs tabular-nums text-[var(--text-muted)]">
                       {formatDateTime(inv.createdAt, lang)}
                     </td>
-                    <td className="py-3 text-right">
+                    <td className="whitespace-nowrap py-3 text-right">
                       <div className="inline-flex items-center justify-end gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => openVietQr(inv.id)}
+                          title="VietQR"
+                          aria-label={`VietQR ${inv.invoiceCode}`}
+                          className="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-[var(--border-subtle)] text-[var(--color-primary)] hover:border-[var(--color-primary)]"
+                        >
+                          <QrCode className="h-4 w-4" aria-hidden="true" />
+                        </button>
                         <button
                           type="button"
                           onClick={() => setDetailInvoice(inv)}
@@ -258,14 +303,22 @@ export function InvoicesPage() {
         </BlockCard>
       )}
 
-      {/* Detail Modal */}
+      {/* Detail / Print Receipt Modal */}
       <Modal
         open={Boolean(detailInvoice)}
         onClose={() => setDetailInvoice(null)}
         title={`${t.invoices.detailTitle} — ${detailInvoice?.invoiceCode ?? ''}`}
       >
         {detailInvoice ? (
-          <div className="space-y-4">
+          <div className="print-receipt-area space-y-4">
+            {/* Print-only receipt header */}
+            <div className="print-only-header hidden border-b border-zinc-300 pb-3 text-center">
+              <p className="text-xl font-bold uppercase tracking-wider">{t.common.appName}</p>
+              <p className="text-xs">{t.invoices.printBrandHeader}</p>
+              <p className="mt-1 font-mono text-sm font-bold">{detailInvoice.invoiceCode}</p>
+              <p className="text-xs">{formatDateTime(detailInvoice.createdAt, lang)}</p>
+            </div>
+
             <dl className="grid gap-3 text-sm sm:grid-cols-2">
               <div>
                 <dt className="text-xs text-[var(--text-muted)]">{t.invoices.memberCustomer}</dt>
@@ -279,57 +332,143 @@ export function InvoicesPage() {
               </div>
               <div>
                 <dt className="text-xs text-[var(--text-muted)]">{t.invoices.paymentMethod}</dt>
-                <dd className="text-white">{detailInvoice.paymentMethod}</dd>
+                <dd className="text-white">
+                  {t.enums.paymentMethod[
+                    detailInvoice.paymentMethod as keyof typeof t.enums.paymentMethod
+                  ] ?? detailInvoice.paymentMethod}
+                </dd>
               </div>
               <div>
                 <dt className="text-xs text-[var(--text-muted)]">{t.common.status}</dt>
-                <dd className="text-white">{detailInvoice.status}</dd>
+                <dd className="text-white">
+                  {t.enums.invoiceStatus[
+                    detailInvoice.status as keyof typeof t.enums.invoiceStatus
+                  ] ?? detailInvoice.status}
+                </dd>
               </div>
             </dl>
+            {detailInvoice.membershipPackageName ? (
+              <div className="rounded-lg border border-[var(--color-primary)]/40 bg-orange-950/20 p-3 text-sm text-white">
+                {t.invoices.packagePrefix}: <strong>{detailInvoice.membershipPackageName}</strong>
+              </div>
+            ) : null}
             {detailInvoice.notes ? (
               <p className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3 text-xs text-[var(--text-secondary)]">
                 {detailInvoice.notes}
               </p>
             ) : null}
 
-            <div className="overflow-x-auto rounded-lg border border-[var(--border-subtle)]">
-              <table className="w-full text-left text-sm">
-                <thead className="bg-[var(--bg-surface)] text-xs uppercase text-[var(--text-muted)]">
-                  <tr>
-                    <th className="px-3 py-2">{t.invoices.product}</th>
-                    <th className="px-3 py-2">{t.invoices.quantity}</th>
-                    <th className="px-3 py-2">{t.invoices.unitPrice}</th>
-                    <th className="px-3 py-2 text-right">{t.invoices.subTotal}</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[var(--border-subtle)]">
-                  {detailInvoice.items.map((item) => (
-                    <tr key={item.id}>
-                      <td className="px-3 py-2 font-medium text-white">{item.productName}</td>
-                      <td className="px-3 py-2 tabular-nums">{item.quantity}</td>
-                      <td className="px-3 py-2 tabular-nums">{formatCurrencyVnd(item.unitPrice, lang)}</td>
-                      <td className="px-3 py-2 text-right font-semibold tabular-nums text-white">
-                        {formatCurrencyVnd(item.subTotal, lang)}
-                      </td>
+            {detailInvoice.items.length > 0 ? (
+              <div className="overflow-x-auto rounded-lg border border-[var(--border-subtle)]">
+                <table className="w-full text-left text-sm">
+                  <thead className="bg-[var(--bg-surface)] text-xs uppercase text-[var(--text-muted)]">
+                    <tr>
+                      <th className="px-3 py-2">{t.invoices.product}</th>
+                      <th className="px-3 py-2">{t.invoices.quantity}</th>
+                      <th className="px-3 py-2">{t.invoices.unitPrice}</th>
+                      <th className="px-3 py-2 text-right">{t.invoices.subTotal}</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody className="divide-y divide-[var(--border-subtle)]">
+                    {detailInvoice.items.map((item) => (
+                      <tr key={item.id}>
+                        <td className="px-3 py-2 font-medium text-white">{item.productName}</td>
+                        <td className="px-3 py-2 tabular-nums">{item.quantity}</td>
+                        <td className="px-3 py-2 tabular-nums">
+                          {formatCurrencyVnd(item.unitPrice, lang)}
+                        </td>
+                        <td className="px-3 py-2 text-right font-semibold tabular-nums text-white">
+                          {formatCurrencyVnd(item.subTotal, lang)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : null}
 
-            <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
-              <Button
-                variant="outline"
-                size="sm"
-                icon={<Printer className="h-4 w-4" />}
-                onClick={() => window.print()}
-              >
-                {t.common.print}
-              </Button>
-              <div className="text-lg font-bold text-[var(--color-primary)] tabular-nums">
-                {t.invoices.totalAmount}: {formatCurrencyVnd(detailInvoice.totalAmount, lang)}
+            <div className="space-y-1 text-right text-sm">
+              {detailInvoice.discountAmount && detailInvoice.discountAmount > 0 ? (
+                <p className="text-emerald-400">
+                  {t.invoices.discountLine.replace('{code}', detailInvoice.promoCode ?? '')}: -
+                  {formatCurrencyVnd(detailInvoice.discountAmount, lang)}
+                </p>
+              ) : null}
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
+                <div className="no-print flex gap-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    icon={<Printer className="h-4 w-4" />}
+                    onClick={() => window.print()}
+                  >
+                    {t.common.print}
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    icon={<QrCode className="h-4 w-4" />}
+                    onClick={() => openVietQr(detailInvoice.id)}
+                  >
+                    VietQR
+                  </Button>
+                </div>
+                <div className="text-lg font-bold tabular-nums text-[var(--color-primary)]">
+                  {t.invoices.totalAmount}: {formatCurrencyVnd(detailInvoice.totalAmount, lang)}
+                </div>
               </div>
             </div>
+          </div>
+        ) : null}
+      </Modal>
+
+      {/* VietQR Modal */}
+      <Modal
+        open={Boolean(vietQr)}
+        onClose={() => setVietQr(null)}
+        title={`${t.invoices.vietQrTitle} — ${vietQr?.invoiceCode ?? ''}`}
+        maxWidthClass="max-w-md"
+      >
+        {vietQr ? (
+          <div className="space-y-4 text-center">
+            <img
+              src={vietQr.qrImageUrl}
+              alt="VietQR"
+              className="mx-auto max-h-72 rounded-xl border border-[var(--border-subtle)] bg-white p-2"
+            />
+            <div className="space-y-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3 text-left text-xs">
+              <p>
+                {t.invoices.bankLabel}: <strong className="text-white">{vietQr.bankId}</strong>
+              </p>
+              <p>
+                {t.invoices.accountNoLabel}: <strong className="text-white">{vietQr.accountNo}</strong>
+              </p>
+              <p>
+                {t.invoices.accountNameLabel}:{' '}
+                <strong className="text-white">{vietQr.accountName}</strong>
+              </p>
+              <p>
+                {t.invoices.amountLabel}:{' '}
+                <strong className="text-[var(--color-primary)]">
+                  {formatCurrencyVnd(vietQr.amount, lang)}
+                </strong>
+              </p>
+              <p>
+                {t.invoices.transferContentLabel}:{' '}
+                <strong className="text-white">{vietQr.transferContent}</strong>
+              </p>
+            </div>
+            {vietQr.status !== 'Paid' ? (
+              <Button
+                className="w-full"
+                loading={confirmWebhookMutation.isPending}
+                onClick={() => confirmWebhookMutation.mutate(vietQr)}
+              >
+                {t.invoices.confirmWebhookDemo}
+              </Button>
+            ) : (
+              <Badge tone="success">{t.invoices.alreadyPaidBadge}</Badge>
+            )}
           </div>
         ) : null}
       </Modal>
@@ -341,6 +480,8 @@ export function InvoicesPage() {
             setPosOpen(false);
             queryClient.invalidateQueries({ queryKey: ['invoices'] });
             queryClient.invalidateQueries({ queryKey: ['products'] });
+            queryClient.invalidateQueries({ queryKey: ['promos'] });
+            queryClient.invalidateQueries({ queryKey: ['analytics'] });
             queryClient.invalidateQueries({ queryKey: ['dashboard'] });
           }}
         />
@@ -354,6 +495,8 @@ export function InvoicesPage() {
             setEditing(null);
             queryClient.invalidateQueries({ queryKey: ['invoices'] });
             queryClient.invalidateQueries({ queryKey: ['products'] });
+            queryClient.invalidateQueries({ queryKey: ['promos'] });
+            queryClient.invalidateQueries({ queryKey: ['analytics'] });
             queryClient.invalidateQueries({ queryKey: ['dashboard'] });
           }}
         />
@@ -402,9 +545,17 @@ function PosInvoiceModal({ onClose, onCreated }: { onClose: () => void; onCreate
     queryKey: ['products', { inStockOnly: true }],
     queryFn: () => productsApi.getAll({ inStock: true }),
   });
+  const packagesQuery = useQuery({
+    queryKey: ['packages', { activeOnly: true }],
+    queryFn: () => packagesApi.getAll(true),
+  });
 
   const [staffId, setStaffId] = useState<string>('');
   const [userId, setUserId] = useState<string>('');
+  const [packageId, setPackageId] = useState<string>('');
+  const [promoCode, setPromoCode] = useState<string>('');
+  const [promoDiscount, setPromoDiscount] = useState<number>(0);
+  const [promoMsg, setPromoMsg] = useState<string | null>(null);
   const [paymentMethod, setPaymentMethod] = useState<string>('Cash');
   const [notes, setNotes] = useState<string>('');
   const [rows, setRows] = useState<Array<{ productId: number; quantity: number }>>([
@@ -415,18 +566,45 @@ function PosInvoiceModal({ onClose, onCreated }: { onClose: () => void; onCreate
   const staffs = staffsQuery.data ?? [];
   const members = usersQuery.data?.items ?? [];
   const products = productsQuery.data ?? [];
+  const packages = packagesQuery.data ?? [];
   const productMap = new Map(products.map((p) => [p.id, p]));
+  const selectedPkg = packages.find((p) => String(p.id) === packageId);
 
-  const grandTotal = rows.reduce((sum, r) => {
-    const p = productMap.get(r.productId);
-    return p ? sum + p.price * r.quantity : sum;
-  }, 0);
+  const subTotal =
+    (selectedPkg?.price ?? 0) +
+    rows.reduce((sum, r) => {
+      const p = productMap.get(r.productId);
+      return p ? sum + p.price * r.quantity : sum;
+    }, 0);
+
+  const grandTotal = Math.max(0, subTotal - promoDiscount);
+
+  const resetPromoPreview = () => {
+    setPromoDiscount(0);
+    setPromoMsg(null);
+  };
+
+  const handleValidatePromo = async () => {
+    if (!promoCode.trim()) return;
+    setPromoMsg(null);
+    try {
+      const res = await promoCodesApi.validate(promoCode.trim(), subTotal);
+      setPromoDiscount(res.discountAmount);
+      setPromoMsg(res.message);
+    } catch (err) {
+      setPromoDiscount(0);
+      setPromoMsg(err instanceof ApiError ? err.message : t.invoices.invalidPromo);
+    }
+  };
 
   const mutation = useMutation({
     mutationFn: () =>
       invoicesApi.create({
-        staffId: Number(staffId),
+        invoiceType: packageId ? 'Renewal' : 'ProductSale',
+        staffId: staffId ? Number(staffId) : null,
         userId: userId ? Number(userId) : null,
+        membershipPackageId: packageId ? Number(packageId) : null,
+        promoCode: promoCode.trim() || null,
         paymentMethod,
         notes: notes.trim() || null,
         items: rows
@@ -445,18 +623,20 @@ function PosInvoiceModal({ onClose, onCreated }: { onClose: () => void; onCreate
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setErrMsg(null);
-    if (!staffId) {
-      setErrMsg(`${t.invoices.staffCashier}: ${t.validation.required}`);
-      return;
-    }
     const validRows = rows.filter((r) => r.productId > 0 && r.quantity >= 1);
-    if (validRows.length === 0) {
-      setErrMsg(t.validation.invoiceItemsMin);
+    if (validRows.length === 0 && !packageId) {
+      setErrMsg(t.invoices.atLeastOneItemOrPkg);
       return;
     }
+
+    // Aggregate quantities per productId so duplicate lines cannot bypass stock validation
+    const qtyByProduct = new Map<number, number>();
     for (const r of validRows) {
-      const prod = productMap.get(r.productId);
-      if (prod && r.quantity > prod.stockQuantity) {
+      qtyByProduct.set(r.productId, (qtyByProduct.get(r.productId) ?? 0) + r.quantity);
+    }
+    for (const [prodId, totalQty] of qtyByProduct.entries()) {
+      const prod = productMap.get(prodId);
+      if (prod && totalQty > prod.stockQuantity) {
         setErrMsg(`${prod.name}: ${t.invoices.stockAvailable} ${prod.stockQuantity}`);
         return;
       }
@@ -468,20 +648,23 @@ function PosInvoiceModal({ onClose, onCreated }: { onClose: () => void; onCreate
     <Modal open onClose={onClose} title={t.invoices.newInvoicePos} maxWidthClass="max-w-3xl">
       <form onSubmit={handleSubmit} className="space-y-4">
         {errMsg ? (
-          <div role="alert" className="rounded-lg border border-red-500/50 bg-red-950/40 p-3 text-sm text-red-200">
+          <div
+            role="alert"
+            className="rounded-lg border border-red-500/50 bg-red-950/40 p-3 text-sm text-red-200"
+          >
             {errMsg}
           </div>
         ) : null}
 
         <div className="grid gap-4 sm:grid-cols-2">
-          <FormField id="pos-staff" label={t.invoices.staffCashier} required>
+          <FormField id="pos-staff" label={t.invoices.staffCashier}>
             <select
               id="pos-staff"
               value={staffId}
               onChange={(e) => setStaffId(e.target.value)}
               className={inputBaseClass}
             >
-              <option value="">-- {t.invoices.staffCashier} --</option>
+              <option value="">{t.invoices.selfServiceCashier}</option>
               {staffs.map((s) => (
                 <option key={s.id} value={s.id}>
                   {s.fullName} (#{s.counterNumber})
@@ -506,6 +689,25 @@ function PosInvoiceModal({ onClose, onCreated }: { onClose: () => void; onCreate
             </select>
           </FormField>
 
+          <FormField id="pos-pkg" label={t.invoices.optionalPackageLabel}>
+            <select
+              id="pos-pkg"
+              value={packageId}
+              onChange={(e) => {
+                setPackageId(e.target.value);
+                resetPromoPreview();
+              }}
+              className={inputBaseClass}
+            >
+              <option value="">{t.invoices.noPackageOption}</option>
+              {packages.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {formatPackageOptionLabel(p, lang)}
+                </option>
+              ))}
+            </select>
+          </FormField>
+
           <FormField id="pos-payment" label={t.invoices.paymentMethod}>
             <select
               id="pos-payment"
@@ -520,15 +722,43 @@ function PosInvoiceModal({ onClose, onCreated }: { onClose: () => void; onCreate
               ))}
             </select>
           </FormField>
+        </div>
 
-          <FormField id="pos-notes" label={t.invoices.notes}>
-            <input
-              id="pos-notes"
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              className={inputBaseClass}
-            />
-          </FormField>
+        {/* Voucher Promo Code */}
+        <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3.5">
+          <div className="flex flex-wrap items-end gap-2">
+            <div className="min-w-[200px] flex-1">
+              <FormField id="pos-promo" label={t.invoices.promoLabel}>
+                <input
+                  id="pos-promo"
+                  value={promoCode}
+                  onChange={(e) => {
+                    setPromoCode(e.target.value.toUpperCase());
+                    resetPromoPreview();
+                  }}
+                  placeholder="WELCOME10"
+                  className={inputBaseClass}
+                />
+              </FormField>
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              icon={<Tag className="h-4 w-4" />}
+              onClick={handleValidatePromo}
+            >
+              {t.invoices.applyPromo}
+            </Button>
+          </div>
+          {promoMsg ? (
+            <p
+              className={`mt-2 text-xs font-semibold ${
+                promoDiscount > 0 ? 'text-emerald-400' : 'text-amber-300'
+              }`}
+            >
+              {promoMsg}
+            </p>
+          ) : null}
         </div>
 
         <div className="space-y-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4">
@@ -540,7 +770,10 @@ function PosInvoiceModal({ onClose, onCreated }: { onClose: () => void; onCreate
               variant="outline"
               size="sm"
               icon={<Plus className="h-4 w-4" />}
-              onClick={() => setRows((prev) => [...prev, { productId: 0, quantity: 1 }])}
+              onClick={() => {
+                setRows((prev) => [...prev, { productId: 0, quantity: 1 }]);
+                resetPromoPreview();
+              }}
             >
               {t.invoices.addItemRow}
             </Button>
@@ -561,6 +794,7 @@ function PosInvoiceModal({ onClose, onCreated }: { onClose: () => void; onCreate
                         setRows((prev) =>
                           prev.map((item, i) => (i === idx ? { ...item, productId: val } : item))
                         );
+                        resetPromoPreview();
                       }}
                       className={inputBaseClass}
                     >
@@ -585,6 +819,7 @@ function PosInvoiceModal({ onClose, onCreated }: { onClose: () => void; onCreate
                         setRows((prev) =>
                           prev.map((item, i) => (i === idx ? { ...item, quantity: qty } : item))
                         );
+                        resetPromoPreview();
                       }}
                       className={inputBaseClass}
                     />
@@ -596,7 +831,10 @@ function PosInvoiceModal({ onClose, onCreated }: { onClose: () => void; onCreate
                     {rows.length > 1 ? (
                       <button
                         type="button"
-                        onClick={() => setRows((prev) => prev.filter((_, i) => i !== idx))}
+                        onClick={() => {
+                          setRows((prev) => prev.filter((_, i) => i !== idx));
+                          resetPromoPreview();
+                        }}
                         aria-label={t.invoices.removeItem}
                         className="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-[var(--border-subtle)] text-red-300 hover:border-red-500"
                       >
@@ -610,12 +848,29 @@ function PosInvoiceModal({ onClose, onCreated }: { onClose: () => void; onCreate
           </div>
         </div>
 
+        <FormField id="pos-notes" label={t.invoices.notes}>
+          <input
+            id="pos-notes"
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+            className={inputBaseClass}
+          />
+        </FormField>
+
         <div className="flex flex-wrap items-center justify-between gap-4 border-t border-[var(--border-subtle)] pt-4">
-          <div className="font-display text-2xl font-bold uppercase text-white">
-            {t.invoices.totalAmount}:{' '}
-            <span className="tabular-nums text-[var(--color-primary)]">
-              {formatCurrencyVnd(grandTotal, lang)}
-            </span>
+          <div>
+            {promoDiscount > 0 ? (
+              <p className="text-xs font-semibold text-emerald-400">
+                {t.invoices.subtotalShort}: {formatCurrencyVnd(subTotal, lang)} ·{' '}
+                {t.invoices.discountShort}: -{formatCurrencyVnd(promoDiscount, lang)}
+              </p>
+            ) : null}
+            <div className="font-display text-2xl font-bold uppercase text-white">
+              {t.invoices.totalAmount}:{' '}
+              <span className="tabular-nums text-[var(--color-primary)]">
+                {formatCurrencyVnd(grandTotal, lang)}
+              </span>
+            </div>
           </div>
           <div className="flex gap-2">
             <Button variant="outline" onClick={onClose}>

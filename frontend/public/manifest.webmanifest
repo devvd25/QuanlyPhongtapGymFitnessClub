@@ -1,0 +1,10 @@
+{
+  "name": "PulseFit Club — Gym Management Platform",
+  "short_name": "PulseFit",
+  "description": "Production Gym & Fitness Club Operations Console & Member QR Portal",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#000000",
+  "theme_color": "#F97316",
+  "icons": []
+}

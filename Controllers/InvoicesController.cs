@@ -4,25 +4,27 @@ using Microsoft.EntityFrameworkCore;
 using QuanlyPhongtapGymFitnessClub.Data;
 using QuanlyPhongtapGymFitnessClub.DTOs;
 using QuanlyPhongtapGymFitnessClub.Models;
+using QuanlyPhongtapGymFitnessClub.Services;
+using System.Security.Claims;
 
 namespace QuanlyPhongtapGymFitnessClub.Controllers
 {
     /// <summary>
-    /// API Quản lý Hóa đơn và Bán hàng POS (Invoices)
-    /// Tự động đồng bộ trừ/hoàn kho sản phẩm khi tạo, hủy hoặc xóa hóa đơn
+    /// API Quản lý Hóa đơn hợp nhất (Bán hàng POS + Gói tập + Áp dụng Voucher khuyến mãi + Tự động trừ/hoàn kho)
     /// </summary>
     [ApiController]
     [Route("api/[controller]")]
     public class InvoicesController : ControllerBase
     {
         private readonly AppDbContext _db;
+        private readonly IAuditService _audit;
 
-        public InvoicesController(AppDbContext db)
+        public InvoicesController(AppDbContext db, IAuditService audit)
         {
             _db = db;
+            _audit = audit;
         }
 
-        // READ ALL (GET) - api/invoices
         [HttpGet]
         public ActionResult<List<InvoiceResponseDto>> GetAll(
             [FromQuery] string? search,
@@ -34,6 +36,8 @@ namespace QuanlyPhongtapGymFitnessClub.Controllers
                            .Include(i => i.Items)
                            .Include(i => i.User)
                            .Include(i => i.Staff)
+                           .Include(i => i.MembershipPackage)
+                           .Include(i => i.PromoCode)
                            .AsQueryable();
 
             if (!string.IsNullOrWhiteSpace(search))
@@ -41,7 +45,7 @@ namespace QuanlyPhongtapGymFitnessClub.Controllers
                 var s = search.Trim().ToLower();
                 query = query.Where(i => i.InvoiceCode.ToLower().Contains(s)
                                       || (i.User != null && i.User.FullName.ToLower().Contains(s))
-                                      || i.Staff.FullName.ToLower().Contains(s));
+                                      || (i.Staff != null && i.Staff.FullName.ToLower().Contains(s)));
             }
 
             if (!string.IsNullOrWhiteSpace(status))
@@ -53,34 +57,10 @@ namespace QuanlyPhongtapGymFitnessClub.Controllers
             if (staffId.HasValue)
                 query = query.Where(i => i.StaffId == staffId.Value);
 
-            var invoices = query.OrderByDescending(i => i.CreatedAt).ToList().Select(i => new InvoiceResponseDto
-            {
-                Id            = i.Id,
-                InvoiceCode   = i.InvoiceCode,
-                UserId        = i.UserId,
-                UserFullName  = i.User?.FullName,
-                StaffId       = i.StaffId,
-                StaffFullName = i.Staff?.FullName ?? string.Empty,
-                TotalAmount   = i.TotalAmount,
-                PaymentMethod = i.PaymentMethod,
-                Status        = i.Status,
-                Notes         = i.Notes,
-                CreatedAt     = i.CreatedAt,
-                Items         = i.Items.Select(it => new InvoiceItemResponseDto
-                {
-                    Id          = it.Id,
-                    ProductId   = it.ProductId,
-                    ProductName = it.ProductName,
-                    Quantity    = it.Quantity,
-                    UnitPrice   = it.UnitPrice,
-                    SubTotal    = it.SubTotal
-                }).ToList()
-            }).ToList();
-
+            var invoices = query.OrderByDescending(i => i.CreatedAt).ToList().Select(MapToResponseDto).ToList();
             return Ok(invoices);
         }
 
-        // READ BY ID (GET) - api/invoices/{id}
         [HttpGet("{id:int}")]
         public ActionResult<InvoiceResponseDto> GetById(int id)
         {
@@ -88,168 +68,208 @@ namespace QuanlyPhongtapGymFitnessClub.Controllers
                        .Include(inv => inv.Items)
                        .Include(inv => inv.User)
                        .Include(inv => inv.Staff)
+                       .Include(inv => inv.MembershipPackage)
+                       .Include(inv => inv.PromoCode)
                        .FirstOrDefault(inv => inv.Id == id);
 
             if (i == null)
                 return NotFound(new { message = $"Không tìm thấy hóa đơn có Id = {id}" });
 
-            return Ok(new InvoiceResponseDto
-            {
-                Id            = i.Id,
-                InvoiceCode   = i.InvoiceCode,
-                UserId        = i.UserId,
-                UserFullName  = i.User?.FullName,
-                StaffId       = i.StaffId,
-                StaffFullName = i.Staff?.FullName ?? string.Empty,
-                TotalAmount   = i.TotalAmount,
-                PaymentMethod = i.PaymentMethod,
-                Status        = i.Status,
-                Notes         = i.Notes,
-                CreatedAt     = i.CreatedAt,
-                Items         = i.Items.Select(it => new InvoiceItemResponseDto
-                {
-                    Id          = it.Id,
-                    ProductId   = it.ProductId,
-                    ProductName = it.ProductName,
-                    Quantity    = it.Quantity,
-                    UnitPrice   = it.UnitPrice,
-                    SubTotal    = it.SubTotal
-                }).ToList()
-            });
+            return Ok(MapToResponseDto(i));
         }
 
-        // CREATE (POST) - api/invoices
         [HttpPost]
-        public ActionResult<InvoiceResponseDto> Create([FromBody] InvoiceCreateDto dto)
+        public async Task<ActionResult<InvoiceResponseDto>> Create([FromBody] InvoiceCreateDto dto)
         {
-            var staff = _db.Staffs.FirstOrDefault(s => s.Id == dto.StaffId);
-            if (staff == null)
-                return BadRequest(new { message = $"Nhân viên có Id = {dto.StaffId} không tồn tại." });
+            Staff? staff = null;
+            if (dto.StaffId.HasValue)
+            {
+                staff = await _db.Staffs.FirstOrDefaultAsync(s => s.Id == dto.StaffId.Value);
+                if (staff == null)
+                    return BadRequest(new { message = $"Nhân viên có Id = {dto.StaffId} không tồn tại." });
+            }
 
-            string? userFullName = null;
+            User? user = null;
             if (dto.UserId.HasValue)
             {
-                var user = _db.Users.FirstOrDefault(u => u.Id == dto.UserId.Value && !u.IsDeleted);
+                user = await _db.Users.FirstOrDefaultAsync(u => u.Id == dto.UserId.Value && !u.IsDeleted);
                 if (user == null)
                     return BadRequest(new { message = $"Hội viên có Id = {dto.UserId.Value} không tồn tại." });
-                userFullName = user.FullName;
             }
 
-            if (dto.Items == null || dto.Items.Count == 0)
-                return BadRequest(new { message = "Hóa đơn phải có ít nhất 1 sản phẩm." });
+            MembershipPackage? pkg = null;
+            if (dto.MembershipPackageId.HasValue)
+            {
+                pkg = await _db.MembershipPackages.FirstOrDefaultAsync(p => p.Id == dto.MembershipPackageId.Value);
+                if (pkg == null)
+                    return BadRequest(new { message = $"Gói tập có Id = {dto.MembershipPackageId.Value} không tồn tại." });
+            }
+
+            bool hasItems = dto.Items != null && dto.Items.Count > 0;
+            if (!hasItems && pkg == null)
+                return BadRequest(new { message = "Hóa đơn phải có ít nhất 1 sản phẩm hoặc 1 gói tập." });
 
             var invoiceItems = new List<InvoiceItem>();
-            decimal totalAmount = 0;
+            decimal subTotalAmount = pkg?.Price ?? 0;
 
-            foreach (var itemDto in dto.Items)
+            if (hasItems)
             {
-                var product = _db.Products.FirstOrDefault(p => p.Id == itemDto.ProductId);
-                if (product == null)
-                    return BadRequest(new { message = $"Sản phẩm có Id = {itemDto.ProductId} không tồn tại." });
+                // Cộng gộp số lượng nếu chọn trùng cùng ProductId ở nhiều dòng POS
+                var mergedItems = dto.Items!
+                    .GroupBy(x => x.ProductId)
+                    .Select(g => new { ProductId = g.Key, Quantity = g.Sum(i => i.Quantity) })
+                    .ToList();
 
-                if (product.StockQuantity < itemDto.Quantity)
-                    return BadRequest(new { message = $"Sản phẩm '{product.Name}' không đủ số lượng trong kho (còn {product.StockQuantity}, yêu cầu {itemDto.Quantity})." });
-
-                // Trừ kho sản phẩm
-                product.StockQuantity -= itemDto.Quantity;
-                product.UpdatedAt = DateTime.UtcNow;
-
-                var subTotal = product.Price * itemDto.Quantity;
-                totalAmount += subTotal;
-
-                invoiceItems.Add(new InvoiceItem
+                foreach (var itemDto in mergedItems)
                 {
-                    ProductId   = product.Id,
-                    ProductName = product.Name,
-                    Quantity    = itemDto.Quantity,
-                    UnitPrice   = product.Price,
-                    SubTotal    = subTotal
-                });
+                    var product = await _db.Products.FirstOrDefaultAsync(p => p.Id == itemDto.ProductId);
+                    if (product == null)
+                        return BadRequest(new { message = $"Sản phẩm có Id = {itemDto.ProductId} không tồn tại." });
+
+                    if (product.StockQuantity < itemDto.Quantity)
+                        return BadRequest(new { message = $"Sản phẩm '{product.Name}' không đủ số lượng trong kho (còn {product.StockQuantity}, yêu cầu {itemDto.Quantity})." });
+
+                    product.StockQuantity -= itemDto.Quantity;
+                    product.UpdatedAt = DateTime.UtcNow;
+
+                    var lineSub = product.Price * itemDto.Quantity;
+                    subTotalAmount += lineSub;
+
+                    invoiceItems.Add(new InvoiceItem
+                    {
+                        ProductId   = product.Id,
+                        ProductName = product.Name,
+                        Quantity    = itemDto.Quantity,
+                        UnitPrice   = product.Price,
+                        SubTotal    = lineSub
+                    });
+                }
             }
+
+            // Áp dụng mã khuyến mãi (Voucher) nếu có
+            decimal discountAmount = 0;
+            PromoCode? appliedPromo = null;
+            if (!string.IsNullOrWhiteSpace(dto.PromoCode))
+            {
+                var codeUpper = dto.PromoCode.Trim().ToUpperInvariant();
+                appliedPromo = await _db.PromoCodes.FirstOrDefaultAsync(p => p.Code.ToUpper() == codeUpper);
+                var now = DateTime.UtcNow;
+
+                if (appliedPromo == null || !appliedPromo.IsActive || now < appliedPromo.ValidFrom || now > appliedPromo.ValidTo)
+                    return BadRequest(new { message = $"Mã khuyến mãi '{codeUpper}' không hợp lệ hoặc đã hết hạn." });
+
+                if (appliedPromo.UsedCount >= appliedPromo.MaxUsage)
+                    return BadRequest(new { message = $"Mã khuyến mãi '{codeUpper}' đã hết lượt sử dụng." });
+
+                if (subTotalAmount < appliedPromo.MinOrderAmount)
+                    return BadRequest(new { message = $"Đơn hàng tối thiểu {appliedPromo.MinOrderAmount:N0} VNĐ mới được dùng mã '{codeUpper}'." });
+
+                discountAmount = appliedPromo.DiscountType == "Percent"
+                    ? Math.Round(subTotalAmount * appliedPromo.DiscountValue / 100m, 0)
+                    : Math.Min(subTotalAmount, appliedPromo.DiscountValue);
+
+                appliedPromo.UsedCount += 1;
+            }
+
+            decimal totalAmount = Math.Max(0, subTotalAmount - discountAmount);
 
             string invoiceCode;
             do
             {
                 invoiceCode = $"INV-{DateTime.UtcNow:yyyyMMdd}-{Guid.NewGuid().ToString("N")[..6].ToUpperInvariant()}";
-            } while (_db.Invoices.Any(inv => inv.InvoiceCode == invoiceCode));
+            } while (await _db.Invoices.AnyAsync(inv => inv.InvoiceCode == invoiceCode));
+
+            var invoiceStatus = string.IsNullOrWhiteSpace(dto.Status) ? "Paid" : dto.Status.Trim();
+            var invoiceType = pkg != null
+                ? (string.IsNullOrWhiteSpace(dto.InvoiceType) || dto.InvoiceType == "ProductSale" ? "Renewal" : dto.InvoiceType)
+                : (string.IsNullOrWhiteSpace(dto.InvoiceType) ? "ProductSale" : dto.InvoiceType);
 
             var invoice = new Invoice
             {
-                InvoiceCode   = invoiceCode,
-                UserId        = dto.UserId,
-                StaffId       = dto.StaffId,
-                TotalAmount   = totalAmount,
-                PaymentMethod = dto.PaymentMethod ?? "Cash",
-                Status        = "Paid",
-                Notes         = dto.Notes,
-                Items         = invoiceItems,
-                CreatedAt     = DateTime.UtcNow
+                InvoiceCode         = invoiceCode,
+                InvoiceType         = invoiceType,
+                UserId              = dto.UserId,
+                StaffId             = dto.StaffId,
+                MembershipPackageId = pkg?.Id,
+                PromoCodeId         = appliedPromo?.Id,
+                SubTotalAmount      = subTotalAmount,
+                DiscountAmount      = discountAmount,
+                TotalAmount         = totalAmount,
+                PaymentMethod       = dto.PaymentMethod ?? "Cash",
+                Status              = invoiceStatus,
+                Notes               = dto.Notes,
+                Items               = invoiceItems,
+                CreatedAt           = DateTime.UtcNow
             };
+
+            // Nếu mua gói tập và thanh toán ngay (Paid) -> tự động gia hạn thẻ cho hội viên
+            if (pkg != null && user != null && string.Equals(invoiceStatus, "Paid", StringComparison.OrdinalIgnoreCase))
+            {
+                var baseDate = (user.MembershipEndDate.HasValue && user.MembershipEndDate.Value > DateTime.UtcNow)
+                    ? user.MembershipEndDate.Value
+                    : DateTime.UtcNow;
+                user.MembershipPackage = pkg.Code;
+                user.MembershipStatus = "Active";
+                user.MembershipEndDate = baseDate.AddMonths(pkg.DurationMonths);
+                user.RemainingPtSessions += pkg.IncludedPtSessions;
+                user.UpdatedAt = DateTime.UtcNow;
+            }
 
             _db.Invoices.Add(invoice);
-            _db.SaveChanges();
+            await _db.SaveChangesAsync();
 
-            var response = new InvoiceResponseDto
-            {
-                Id            = invoice.Id,
-                InvoiceCode   = invoice.InvoiceCode,
-                UserId        = invoice.UserId,
-                UserFullName  = userFullName,
-                StaffId       = invoice.StaffId,
-                StaffFullName = staff.FullName,
-                TotalAmount   = invoice.TotalAmount,
-                PaymentMethod = invoice.PaymentMethod,
-                Status        = invoice.Status,
-                Notes         = invoice.Notes,
-                CreatedAt     = invoice.CreatedAt,
-                Items         = invoice.Items.Select(it => new InvoiceItemResponseDto
-                {
-                    Id          = it.Id,
-                    ProductId   = it.ProductId,
-                    ProductName = it.ProductName,
-                    Quantity    = it.Quantity,
-                    UnitPrice   = it.UnitPrice,
-                    SubTotal    = it.SubTotal
-                }).ToList()
-            };
+            var actor = User.FindFirstValue("name") ?? staff?.Username ?? user?.Username ?? "pos";
+            var actorRole = User.FindFirstValue(ClaimTypes.Role) ?? User.FindFirstValue("role") ?? "Staff";
+            await _audit.LogAsync(actor, actorRole, "CREATE_INVOICE", "Invoice", invoice.Id.ToString(),
+                $"Tạo hóa đơn {invoice.InvoiceCode} ({invoice.InvoiceType}) — Tổng: {invoice.TotalAmount:N0} VNĐ");
 
-            return CreatedAtAction(nameof(GetById), new { id = invoice.Id }, response);
+            invoice.User = user;
+            invoice.Staff = staff;
+            invoice.MembershipPackage = pkg;
+            invoice.PromoCode = appliedPromo;
+
+            return CreatedAtAction(nameof(GetById), new { id = invoice.Id }, MapToResponseDto(invoice));
         }
 
-        // UPDATE STATUS / NOTES (PUT) - api/invoices/{id}
         [HttpPut("{id:int}")]
-        public IActionResult Update(int id, [FromBody] InvoiceUpdateDto dto)
+        public async Task<IActionResult> Update(int id, [FromBody] InvoiceUpdateDto dto)
         {
-            var invoice = _db.Invoices
+            var invoice = await _db.Invoices
                 .Include(i => i.Items)
-                .FirstOrDefault(i => i.Id == id);
+                .FirstOrDefaultAsync(i => i.Id == id);
             if (invoice == null)
                 return NotFound(new { message = $"Không tìm thấy hóa đơn có Id = {id}" });
 
             var previousStatus = invoice.Status;
             var nextStatus = string.IsNullOrWhiteSpace(dto.Status) ? previousStatus : dto.Status.Trim();
 
-            // Nếu chuyển từ Paid/Pending sang Cancelled -> Hoàn lại tồn kho sản phẩm
             if (!string.Equals(previousStatus, "Cancelled", StringComparison.OrdinalIgnoreCase)
                 && string.Equals(nextStatus, "Cancelled", StringComparison.OrdinalIgnoreCase))
             {
                 foreach (var item in invoice.Items)
                 {
-                    var product = _db.Products.FirstOrDefault(p => p.Id == item.ProductId);
+                    var product = await _db.Products.FirstOrDefaultAsync(p => p.Id == item.ProductId);
                     if (product != null)
                     {
                         product.StockQuantity += item.Quantity;
                         product.UpdatedAt = DateTime.UtcNow;
                     }
                 }
+                if (invoice.PromoCodeId.HasValue)
+                {
+                    var promo = await _db.PromoCodes.FirstOrDefaultAsync(p => p.Id == invoice.PromoCodeId.Value);
+                    if (promo != null && promo.UsedCount > 0)
+                    {
+                        promo.UsedCount -= 1;
+                    }
+                }
             }
-            // Nếu khôi phục hóa đơn từ Cancelled sang Paid/Pending -> Kiểm tra và trừ lại kho
             else if (string.Equals(previousStatus, "Cancelled", StringComparison.OrdinalIgnoreCase)
                      && !string.Equals(nextStatus, "Cancelled", StringComparison.OrdinalIgnoreCase))
             {
                 foreach (var item in invoice.Items)
                 {
-                    var product = _db.Products.FirstOrDefault(p => p.Id == item.ProductId);
+                    var product = await _db.Products.FirstOrDefaultAsync(p => p.Id == item.ProductId);
                     if (product == null || product.StockQuantity < item.Quantity)
                     {
                         return BadRequest(new
@@ -260,43 +280,100 @@ namespace QuanlyPhongtapGymFitnessClub.Controllers
                     product.StockQuantity -= item.Quantity;
                     product.UpdatedAt = DateTime.UtcNow;
                 }
+                if (invoice.PromoCodeId.HasValue)
+                {
+                    var promo = await _db.PromoCodes.FirstOrDefaultAsync(p => p.Id == invoice.PromoCodeId.Value);
+                    if (promo != null)
+                    {
+                        promo.UsedCount += 1;
+                    }
+                }
             }
 
             invoice.Status = nextStatus;
-            if (!string.IsNullOrWhiteSpace(dto.PaymentMethod)) invoice.PaymentMethod = dto.PaymentMethod;
-            if (dto.Notes != null)                             invoice.Notes         = dto.Notes;
+            if (!string.IsNullOrWhiteSpace(dto.PaymentMethod))    invoice.PaymentMethod    = dto.PaymentMethod;
+            if (!string.IsNullOrWhiteSpace(dto.PaymentReference)) invoice.PaymentReference = dto.PaymentReference;
+            if (dto.Notes != null)                                invoice.Notes            = dto.Notes;
+            invoice.UpdatedAt = DateTime.UtcNow;
 
-            _db.SaveChanges();
+            await _db.SaveChangesAsync();
+
+            var actor = User.FindFirstValue("name") ?? "admin";
+            var actorRole = User.FindFirstValue(ClaimTypes.Role) ?? User.FindFirstValue("role") ?? "Admin";
+            await _audit.LogAsync(actor, actorRole, "UPDATE_INVOICE", "Invoice", invoice.Id.ToString(),
+                $"Đổi trạng thái {invoice.InvoiceCode}: {previousStatus} -> {nextStatus}");
+
             return Ok(new { message = $"Cập nhật hóa đơn Id = {id} thành công." });
         }
 
-        // DELETE - api/invoices/{id}
         [Authorize(Roles = "Admin")]
         [HttpDelete("{id:int}")]
-        public IActionResult Delete(int id)
+        public async Task<IActionResult> Delete(int id)
         {
-            var invoice = _db.Invoices.Include(i => i.Items).FirstOrDefault(i => i.Id == id);
+            var invoice = await _db.Invoices.Include(i => i.Items).FirstOrDefaultAsync(i => i.Id == id);
             if (invoice == null)
                 return NotFound(new { message = $"Không tìm thấy hóa đơn có Id = {id}" });
 
-            // Nếu hóa đơn chưa bị hủy trước đó thì hoàn lại tồn kho trước khi xóa
             if (!string.Equals(invoice.Status, "Cancelled", StringComparison.OrdinalIgnoreCase))
             {
                 foreach (var item in invoice.Items)
                 {
-                    var product = _db.Products.FirstOrDefault(p => p.Id == item.ProductId);
+                    var product = await _db.Products.FirstOrDefaultAsync(p => p.Id == item.ProductId);
                     if (product != null)
                     {
                         product.StockQuantity += item.Quantity;
                         product.UpdatedAt = DateTime.UtcNow;
                     }
                 }
+                if (invoice.PromoCodeId.HasValue)
+                {
+                    var promo = await _db.PromoCodes.FirstOrDefaultAsync(p => p.Id == invoice.PromoCodeId.Value);
+                    if (promo != null && promo.UsedCount > 0)
+                    {
+                        promo.UsedCount -= 1;
+                    }
+                }
             }
 
+            var code = invoice.InvoiceCode;
             _db.Invoices.Remove(invoice);
-            _db.SaveChanges();
+            await _db.SaveChangesAsync();
+
+            var actor = User.FindFirstValue("name") ?? "admin";
+            await _audit.LogAsync(actor, "Admin", "DELETE_INVOICE", "Invoice", id.ToString(), $"Xóa hóa đơn {code} và hoàn tồn kho.");
 
             return Ok(new { message = $"Đã xóa hóa đơn Id = {id} và hoàn lại số lượng tồn kho." });
         }
+
+        private static InvoiceResponseDto MapToResponseDto(Invoice i) => new()
+        {
+            Id                    = i.Id,
+            InvoiceCode           = i.InvoiceCode,
+            InvoiceType           = i.InvoiceType,
+            UserId                = i.UserId,
+            UserFullName          = i.User?.FullName,
+            StaffId               = i.StaffId,
+            StaffFullName         = i.Staff?.FullName ?? "Tự phục vụ (Self-Service)",
+            MembershipPackageId   = i.MembershipPackageId,
+            MembershipPackageName = i.MembershipPackage?.Name,
+            PromoCode             = i.PromoCode?.Code,
+            SubTotalAmount        = i.SubTotalAmount > 0 ? i.SubTotalAmount : i.TotalAmount,
+            DiscountAmount        = i.DiscountAmount,
+            TotalAmount           = i.TotalAmount,
+            PaymentMethod         = i.PaymentMethod,
+            PaymentReference      = i.PaymentReference,
+            Status                = i.Status,
+            Notes                 = i.Notes,
+            CreatedAt             = i.CreatedAt,
+            Items                 = i.Items.Select(it => new InvoiceItemResponseDto
+            {
+                Id          = it.Id,
+                ProductId   = it.ProductId,
+                ProductName = it.ProductName,
+                Quantity    = it.Quantity,
+                UnitPrice   = it.UnitPrice,
+                SubTotal    = it.SubTotal
+            }).ToList()
+        };
     }
 }

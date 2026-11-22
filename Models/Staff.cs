@@ -16,6 +16,9 @@ namespace QuanlyPhongtapGymFitnessClub.Models
         [MaxLength(50)]
         public string Username { get; set; } = string.Empty;
 
+        public byte[]? PasswordSalt { get; set; }
+        public byte[]? PasswordHash { get; set; }
+
         [Required]
         [MaxLength(100)]
         public string FullName { get; set; } = string.Empty;
@@ -37,19 +40,18 @@ namespace QuanlyPhongtapGymFitnessClub.Models
 
         [Required]
         [MaxLength(30)]
-        public string WorkShift { get; set; } = "Morning"; // Morning (06:00 - 14:00), Afternoon (14:00 - 22:00), Evening, FullDay
+        public string WorkShift { get; set; } = "Morning";
 
         [Range(1, 20)]
-        public int CounterNumber { get; set; } = 1; // Quầy làm việc số 1, 2, 3...
+        public int CounterNumber { get; set; } = 1;
 
         [MaxLength(50)]
-        public string Department { get; set; } = "Reception"; // Reception, Sales, CustomerService
+        public string Department { get; set; } = "Reception";
 
         public DateTime HireDate { get; set; } = DateTime.UtcNow;
 
-        public bool IsOnDuty { get; set; } = true; // Đang trong ca làm việc
+        public bool IsOnDuty { get; set; } = true;
 
-        // Relational properties
         public virtual ICollection<User> RegisteredUsers { get; set; } = new List<User>();
         public virtual ICollection<Product> ManagedProducts { get; set; } = new List<Product>();
 

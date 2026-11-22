@@ -14,13 +14,16 @@ import {
   RefreshCw,
   Search,
   ShieldAlert,
+  Tag,
   Trash2,
 } from 'lucide-react';
 import { useLanguage } from '../i18n/LanguageContext';
 import { useAuth } from '../context/AuthContext';
 import { usersApi } from '../api/usersApi';
 import { packagesApi } from '../api/packagesApi';
+import { promoCodesApi } from '../api/startupApi';
 import { ApiError } from '../api/http';
+import { PAYMENT_METHODS } from '../types/invoice';
 import type { UserQueryParameters, UserResponseDto } from '../types/user';
 import type { MembershipPackageDto } from '../types/package';
 import {
@@ -283,13 +286,13 @@ export function MembersPage() {
               <table className="w-full text-left text-sm">
                 <thead>
                   <tr className="border-b border-[var(--border-subtle)] text-xs uppercase text-[var(--text-muted)]">
-                    <th className="py-3 pr-3">ID</th>
-                    <th className="py-3 pr-3">{t.members.fullName}</th>
-                    <th className="py-3 pr-3">{t.members.membershipPackage}</th>
-                    <th className="py-3 pr-3">{t.members.remainingPtSessions}</th>
-                    <th className="py-3 pr-3">{t.members.membershipStatus}</th>
-                    <th className="py-3 pr-3">{t.members.membershipEndDate}</th>
-                    <th className="py-3 text-right">{t.common.actions}</th>
+                    <th className="whitespace-nowrap py-3 pr-3">ID</th>
+                    <th className="whitespace-nowrap py-3 pr-3">{t.members.fullName}</th>
+                    <th className="whitespace-nowrap py-3 pr-3">{t.members.membershipPackage}</th>
+                    <th className="whitespace-nowrap py-3 pr-3">{t.members.remainingPtSessions}</th>
+                    <th className="whitespace-nowrap py-3 pr-3">{t.members.membershipStatus}</th>
+                    <th className="whitespace-nowrap py-3 pr-3">{t.members.membershipEndDate}</th>
+                    <th className="whitespace-nowrap py-3 text-right">{t.common.actions}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[var(--border-subtle)]">
@@ -517,6 +520,9 @@ export function MembersPage() {
           onSaved={() => {
             setRenewingUser(null);
             queryClient.invalidateQueries({ queryKey: ['users'] });
+            queryClient.invalidateQueries({ queryKey: ['invoices'] });
+            queryClient.invalidateQueries({ queryKey: ['promos'] });
+            queryClient.invalidateQueries({ queryKey: ['analytics'] });
             queryClient.invalidateQueries({ queryKey: ['dashboard'] });
           }}
         />
@@ -604,9 +610,37 @@ function RenewMembershipModal({
   const { t, lang } = useLanguage();
   const { showToast } = useToast();
   const [packageCode, setPackageCode] = useState(user.membershipPackage || 'Basic');
+  const [promoCode, setPromoCode] = useState('');
+  const [promoDiscount, setPromoDiscount] = useState(0);
+  const [promoMsg, setPromoMsg] = useState<string | null>(null);
+  const [paymentMethod, setPaymentMethod] = useState<string>('Transfer');
+  const [createInvoice, setCreateInvoice] = useState(true);
+
+  const selectedPkg = packages.find((p) => p.code.toLowerCase() === packageCode.toLowerCase());
+  const basePrice = selectedPkg?.price ?? 0;
+  const finalAmount = Math.max(0, basePrice - promoDiscount);
+
+  const handleValidatePromo = async () => {
+    if (!promoCode.trim()) return;
+    setPromoMsg(null);
+    try {
+      const res = await promoCodesApi.validate(promoCode.trim(), basePrice);
+      setPromoDiscount(res.discountAmount);
+      setPromoMsg(res.message);
+    } catch (err) {
+      setPromoDiscount(0);
+      setPromoMsg(err instanceof ApiError ? err.message : t.members.renewPromoInvalid);
+    }
+  };
 
   const mutation = useMutation({
-    mutationFn: () => usersApi.renew(user.id, { packageCode }),
+    mutationFn: () =>
+      usersApi.renew(user.id, {
+        packageCode,
+        promoCode: promoCode.trim() || null,
+        paymentMethod,
+        createInvoice,
+      }),
     onSuccess: (res) => {
       showToast('success', res.message);
       onSaved();
@@ -632,7 +666,11 @@ function RenewMembershipModal({
           <select
             id="renew-pkg"
             value={packageCode}
-            onChange={(e) => setPackageCode(e.target.value)}
+            onChange={(e) => {
+              setPackageCode(e.target.value);
+              setPromoDiscount(0);
+              setPromoMsg(null);
+            }}
             className={inputBaseClass}
           >
             {packages.length > 0 ? (
@@ -650,6 +688,78 @@ function RenewMembershipModal({
             )}
           </select>
         </FormField>
+
+        <div className="space-y-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3">
+          <div className="flex flex-wrap items-end gap-2">
+            <div className="min-w-[160px] flex-1">
+              <FormField id="renew-promo" label={t.members.renewPromoLabel}>
+                <input
+                  id="renew-promo"
+                  value={promoCode}
+                  onChange={(e) => {
+                    setPromoCode(e.target.value.toUpperCase());
+                    setPromoDiscount(0);
+                    setPromoMsg(null);
+                  }}
+                  placeholder="WELCOME10"
+                  className={inputBaseClass}
+                />
+              </FormField>
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              icon={<Tag className="h-4 w-4" />}
+              onClick={handleValidatePromo}
+            >
+              {t.members.renewApplyPromo}
+            </Button>
+          </div>
+          {promoMsg ? (
+            <p
+              className={`text-xs font-semibold ${
+                promoDiscount > 0 ? 'text-emerald-400' : 'text-amber-300'
+              }`}
+            >
+              {promoMsg}
+            </p>
+          ) : null}
+        </div>
+
+        <FormField id="renew-pay" label={t.invoices.paymentMethod}>
+          <select
+            id="renew-pay"
+            value={paymentMethod}
+            onChange={(e) => setPaymentMethod(e.target.value)}
+            className={inputBaseClass}
+          >
+            {PAYMENT_METHODS.map((pm) => (
+              <option key={pm} value={pm}>
+                {t.enums.paymentMethod[pm]}
+              </option>
+            ))}
+          </select>
+        </FormField>
+
+        <label className="flex cursor-pointer items-center gap-2.5 text-sm text-[var(--text-secondary)]">
+          <input
+            type="checkbox"
+            checked={createInvoice}
+            onChange={(e) => setCreateInvoice(e.target.checked)}
+            className="h-4 w-4 rounded accent-[var(--color-primary)]"
+          />
+          <span>{t.members.renewCreateInvoice}</span>
+        </label>
+
+        {selectedPkg ? (
+          <div className="flex items-center justify-between rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3.5 py-2.5 text-sm">
+            <span className="text-[var(--text-muted)]">{t.members.renewEstimatedTotal}</span>
+            <span className="font-display text-xl font-bold tabular-nums text-[var(--color-primary)]">
+              {formatCurrencyVnd(finalAmount, lang)}
+            </span>
+          </div>
+        ) : null}
 
         <div className="flex justify-end gap-2 pt-2">
           <Button variant="outline" onClick={onClose}>

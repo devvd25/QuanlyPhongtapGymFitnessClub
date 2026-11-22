@@ -1,0 +1,68 @@
+services:
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: pulsefit-sqlserver
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: "${SA_PASSWORD:-PulseFit@2026Strong!}"
+      MSSQL_PID: "Express"
+    ports:
+      - "1433:1433"
+    volumes:
+      - sqlserver_data:/var/opt/mssql
+    healthcheck:
+      test: /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "${SA_PASSWORD:-PulseFit@2026Strong!}" -C -Q "SELECT 1" || exit 1
+      interval: 15s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: pulsefit-backend
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_ENVIRONMENT: "Production"
+      ASPNETCORE_URLS: "http://+:8080"
+      Database__AutoMigrate: "true"
+      Swagger__Enabled: "${SWAGGER_ENABLED:-true}"
+      ConnectionStrings__DefaultConnection: "Server=sqlserver,1433;Database=QuanlyPhongtapGymFitnessClub;User Id=sa;Password=${SA_PASSWORD:-PulseFit@2026Strong!};TrustServerCertificate=True;"
+      JwtSettings__SecretKey: "${JWT_SECRET_KEY:-PulseFitProdSecretKey2026MustBeAtLeast32CharsLong!!}"
+      JwtSettings__Issuer: "${JWT_ISSUER:-https://pulsefit.local}"
+      JwtSettings__Audience: "${JWT_AUDIENCE:-https://pulsefit.local}"
+      AdminAccount__Username: "${ADMIN_USERNAME:-admin}"
+      AdminAccount__Password: "${ADMIN_PASSWORD:-Admin@123}"
+      Cors__AllowedOrigins__0: "${FRONTEND_ORIGIN:-http://localhost:3000}"
+      Cors__AllowedOrigins__1: "http://localhost"
+      VietQR__BankId: "${VIETQR_BANK_ID:-MB}"
+      VietQR__AccountNo: "${VIETQR_ACCOUNT_NO:-090123456789}"
+      VietQR__AccountName: "${VIETQR_ACCOUNT_NAME:-PULSEFIT GYM FITNESS CLUB}"
+      PaymentWebhook__Secret: "${PAYMENT_WEBHOOK_SECRET:-PULSEFIT_WEBHOOK_SECRET_CHANGE_IN_PROD}"
+    ports:
+      - "5089:8080"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
+      interval: 20s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_API_BASE_URL: ""
+    container_name: pulsefit-frontend
+    depends_on:
+      - backend
+    ports:
+      - "3000:80"
+    restart: unless-stopped
+
+volumes:
+  sqlserver_data:

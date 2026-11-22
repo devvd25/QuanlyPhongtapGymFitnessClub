@@ -60,6 +60,9 @@ export interface UserUpdateDto {
 
 export interface RenewMembershipDto {
   packageCode: string;
+  promoCode?: string | null;
+  paymentMethod?: string;
+  createInvoice?: boolean;
 }
 
 export interface UserQueryParameters {
