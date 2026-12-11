@@ -25,6 +25,7 @@ namespace QuanlyPhongtapGymFitnessClub.Controllers
             _audit = audit;
         }
 
+        [Authorize(Roles = "Admin,Staff")]
         [HttpGet]
         public ActionResult<List<InvoiceResponseDto>> GetAll(
             [FromQuery] string? search,
@@ -61,6 +62,35 @@ namespace QuanlyPhongtapGymFitnessClub.Controllers
             return Ok(invoices);
         }
 
+        [Authorize]
+        [HttpGet("my")]
+        public ActionResult<List<InvoiceResponseDto>> GetMyInvoices()
+        {
+            var callerRole = User.FindFirstValue(ClaimTypes.Role) ?? User.FindFirstValue("role") ?? string.Empty;
+            if (callerRole != "Member")
+                return Ok(new List<InvoiceResponseDto>());
+
+            var sub = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub") ?? string.Empty;
+            if (!int.TryParse(sub, out int callerUid) || callerUid <= 0)
+                return Ok(new List<InvoiceResponseDto>());
+
+            var invoices = _db.Invoices
+                .Include(i => i.Items)
+                .Include(i => i.User)
+                .Include(i => i.Staff)
+                .Include(i => i.MembershipPackage)
+                .Include(i => i.PromoCode)
+                .Where(i => i.UserId == callerUid)
+                .OrderByDescending(i => i.CreatedAt)
+                .Take(30)
+                .ToList()
+                .Select(MapToResponseDto)
+                .ToList();
+
+            return Ok(invoices);
+        }
+
+        [Authorize(Roles = "Admin,Staff")]
         [HttpGet("{id:int}")]
         public ActionResult<InvoiceResponseDto> GetById(int id)
         {
@@ -78,9 +108,29 @@ namespace QuanlyPhongtapGymFitnessClub.Controllers
             return Ok(MapToResponseDto(i));
         }
 
+        [Authorize]
         [HttpPost]
         public async Task<ActionResult<InvoiceResponseDto>> Create([FromBody] InvoiceCreateDto dto)
         {
+            var callerRole = User.FindFirstValue(ClaimTypes.Role) ?? User.FindFirstValue("role") ?? string.Empty;
+            if (callerRole == "Member")
+            {
+                var sub = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub") ?? string.Empty;
+                bool isSelf = int.TryParse(sub, out int callerUid) && dto.UserId.HasValue && dto.UserId.Value == callerUid;
+                bool isAllowedType = string.Equals(dto.InvoiceType, "Renewal", StringComparison.OrdinalIgnoreCase)
+                                     || string.Equals(dto.InvoiceType, "ProductSale", StringComparison.OrdinalIgnoreCase);
+                if (!isSelf || !isAllowedType)
+                    return Forbid();
+
+                // Hội viên tự mua hàng / tự gia hạn qua VietQR luôn bắt buộc trạng thái Pending (chờ thanh toán)
+                dto.Status = "Pending";
+                dto.StaffId = null;
+            }
+            else if (callerRole == "Trainer")
+            {
+                return Forbid();
+            }
+
             Staff? staff = null;
             if (dto.StaffId.HasValue)
             {
@@ -231,6 +281,7 @@ namespace QuanlyPhongtapGymFitnessClub.Controllers
             return CreatedAtAction(nameof(GetById), new { id = invoice.Id }, MapToResponseDto(invoice));
         }
 
+        [Authorize(Roles = "Admin,Staff")]
         [HttpPut("{id:int}")]
         public async Task<IActionResult> Update(int id, [FromBody] InvoiceUpdateDto dto)
         {

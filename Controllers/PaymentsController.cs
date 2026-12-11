@@ -1,8 +1,10 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using QuanlyPhongtapGymFitnessClub.Data;
 using QuanlyPhongtapGymFitnessClub.DTOs;
 using QuanlyPhongtapGymFitnessClub.Services;
+using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text;
 
@@ -35,6 +37,7 @@ namespace QuanlyPhongtapGymFitnessClub.Controllers
             _env = env;
         }
 
+        [Authorize]
         [HttpGet("vietqr/{invoiceId:int}")]
         public async Task<IActionResult> GetVietQr(int invoiceId)
         {
@@ -44,6 +47,13 @@ namespace QuanlyPhongtapGymFitnessClub.Controllers
 
             if (invoice == null)
                 return NotFound(new { message = $"Không tìm thấy hóa đơn Id = {invoiceId}." });
+
+            var callerRole = User.FindFirstValue(ClaimTypes.Role) ?? User.FindFirstValue("role") ?? string.Empty;
+            var sub = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub") ?? string.Empty;
+            if (callerRole == "Member" && (!int.TryParse(sub, out int callerUid) || invoice.UserId != callerUid))
+                return Forbid();
+            if (callerRole == "Trainer")
+                return Forbid();
 
             var qr = _vietQr.GenerateQr(invoice.TotalAmount, $"PULSEFIT {invoice.InvoiceCode}");
 

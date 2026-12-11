@@ -1,9 +1,9 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Crown, UserPlus } from 'lucide-react';
+import { Crown, Eye, EyeOff, UserPlus } from 'lucide-react';
 import { useLanguage } from '../i18n/LanguageContext';
 import { usersApi } from '../api/usersApi';
 import { packagesApi } from '../api/packagesApi';
@@ -33,15 +33,26 @@ type RegisterFormValues = {
   membershipPackage: string;
 };
 
+function normalizeDefaultPackageCode(raw: string | null): string {
+  const normalized = (raw || '').trim().toLowerCase();
+  if (normalized === 'vip') return 'VIP';
+  if (normalized === 'diamond') return 'Diamond';
+  if (normalized === 'basic' || !normalized) return 'Basic';
+  return raw!.trim();
+}
+
 export function RegisterPage() {
   const { t, lang } = useLanguage();
   const { showToast } = useToast();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const initialPkg = searchParams.get('package') || 'Basic';
+  const rawPkgParam = searchParams.get('package');
+  const initialPkg = normalizeDefaultPackageCode(rawPkgParam);
 
   const summaryRef = useRef<HTMLDivElement>(null);
   const [serverError, setServerError] = useState<string | null>(null);
+  const [showPassword, setShowPassword] = useState(false);
+  const todayIso = useMemo(() => new Date().toISOString().slice(0, 10), []);
 
   const packagesQuery = useQuery({
     queryKey: ['packages', { activeOnly: true }],
@@ -54,6 +65,7 @@ export function RegisterPage() {
     handleSubmit,
     watch,
     setError,
+    setValue,
     formState: { errors, isSubmitting },
   } = useForm<RegisterFormValues>({
     resolver: zodResolver(schema),
@@ -74,6 +86,23 @@ export function RegisterPage() {
 
   const selectedPackageCode = watch('membershipPackage');
   const packages = packagesQuery.data ?? [];
+
+  useEffect(() => {
+    if (!rawPkgParam) return;
+    if (packages.length > 0) {
+      const matched = packages.find(
+        (p) => p.code.toLowerCase() === rawPkgParam.trim().toLowerCase()
+      );
+      if (matched) {
+        setValue('membershipPackage', matched.code, { shouldDirty: false });
+        return;
+      }
+    }
+    setValue('membershipPackage', normalizeDefaultPackageCode(rawPkgParam), {
+      shouldDirty: false,
+    });
+  }, [rawPkgParam, packages, setValue]);
+
   const selectedPackage = packages.find(
     (p) => p.code.toLowerCase() === (selectedPackageCode || '').toLowerCase()
   );
@@ -87,12 +116,16 @@ export function RegisterPage() {
     try {
       await usersApi.register({
         ...values,
+        username: values.username.trim(),
+        email: values.email.trim(),
+        fullName: values.fullName.trim(),
+        phone: values.phone.trim(),
         dateOfBirth: values.dateOfBirth || null,
-        address: values.address || null,
+        address: values.address?.trim() || null,
         heightCm: values.heightCm ?? null,
         weightKg: values.weightKg ?? null,
-        fitnessGoal: values.fitnessGoal || null,
-        healthNotes: values.healthNotes || null,
+        fitnessGoal: values.fitnessGoal?.trim() || null,
+        healthNotes: values.healthNotes?.trim() || null,
       });
       showToast('success', t.auth.registerSuccess);
       navigate('/login');
@@ -159,15 +192,29 @@ export function RegisterPage() {
               </FormField>
 
               <FormField id="password" label={t.members.password} required error={errors.password?.message}>
-                <input
-                  id="password"
-                  type="password"
-                  autoComplete="new-password"
-                  className={inputBaseClass}
-                  aria-invalid={Boolean(errors.password)}
-                  aria-describedby={errors.password ? 'password-error' : undefined}
-                  {...register('password')}
-                />
+                <div className="relative">
+                  <input
+                    id="password"
+                    type={showPassword ? 'text' : 'password'}
+                    autoComplete="new-password"
+                    className={`${inputBaseClass} pr-11`}
+                    aria-invalid={Boolean(errors.password)}
+                    aria-describedby={errors.password ? 'password-error' : undefined}
+                    {...register('password')}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    aria-label={showPassword ? t.auth.hidePassword : t.auth.showPassword}
+                    className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-2 text-zinc-400 transition-colors hover:text-white"
+                  >
+                    {showPassword ? (
+                      <EyeOff className="h-4 w-4" aria-hidden="true" />
+                    ) : (
+                      <Eye className="h-4 w-4" aria-hidden="true" />
+                    )}
+                  </button>
+                </div>
               </FormField>
 
               <FormField id="fullName" label={t.members.fullName} required error={errors.fullName?.message}>
@@ -218,8 +265,16 @@ export function RegisterPage() {
                 </select>
               </FormField>
 
-              <FormField id="dateOfBirth" label={t.members.dateOfBirth}>
-                <input id="dateOfBirth" type="date" className={inputBaseClass} {...register('dateOfBirth')} />
+              <FormField id="dateOfBirth" label={t.members.dateOfBirth} error={errors.dateOfBirth?.message}>
+                <input
+                  id="dateOfBirth"
+                  type="date"
+                  max={todayIso}
+                  className={inputBaseClass}
+                  aria-invalid={Boolean(errors.dateOfBirth)}
+                  aria-describedby={errors.dateOfBirth ? 'dateOfBirth-error' : undefined}
+                  {...register('dateOfBirth')}
+                />
               </FormField>
 
               <FormField id="heightCm" label={t.members.heightCm} error={errors.heightCm?.message}>
@@ -279,11 +334,25 @@ export function RegisterPage() {
             </FormField>
 
             <div className="grid gap-4 sm:grid-cols-2">
-              <FormField id="fitnessGoal" label={t.members.fitnessGoal}>
-                <input id="fitnessGoal" type="text" className={inputBaseClass} {...register('fitnessGoal')} />
+              <FormField id="fitnessGoal" label={t.members.fitnessGoal} error={errors.fitnessGoal?.message}>
+                <input
+                  id="fitnessGoal"
+                  type="text"
+                  className={inputBaseClass}
+                  aria-invalid={Boolean(errors.fitnessGoal)}
+                  aria-describedby={errors.fitnessGoal ? 'fitnessGoal-error' : undefined}
+                  {...register('fitnessGoal')}
+                />
               </FormField>
-              <FormField id="healthNotes" label={t.members.healthNotes}>
-                <input id="healthNotes" type="text" className={inputBaseClass} {...register('healthNotes')} />
+              <FormField id="healthNotes" label={t.members.healthNotes} error={errors.healthNotes?.message}>
+                <input
+                  id="healthNotes"
+                  type="text"
+                  className={inputBaseClass}
+                  aria-invalid={Boolean(errors.healthNotes)}
+                  aria-describedby={errors.healthNotes ? 'healthNotes-error' : undefined}
+                  {...register('healthNotes')}
+                />
               </FormField>
             </div>
 

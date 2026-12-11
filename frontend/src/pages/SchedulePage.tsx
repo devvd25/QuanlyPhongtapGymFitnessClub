@@ -32,7 +32,7 @@ import { useToast } from '../components/ui/ToastProvider';
 
 export function SchedulePage() {
   const { t, lang } = useLanguage();
-  const { isAdmin, isStaffOrAdmin, isTrainer, user } = useAuth();
+  const { isAdmin, isStaffOrAdmin, isTrainer, isMember, user } = useAuth();
   const { showToast } = useToast();
   const queryClient = useQueryClient();
 
@@ -42,6 +42,8 @@ export function SchedulePage() {
   const [bookingClassId, setBookingClassId] = useState<number | null>(null);
   const [rosterClassId, setRosterClassId] = useState<number | null>(null);
   const [selectedUserId, setSelectedUserId] = useState('');
+
+  const canManageSchedule = isStaffOrAdmin || isTrainer;
 
   const classesQuery = useQuery({
     queryKey: ['classes'],
@@ -58,6 +60,7 @@ export function SchedulePage() {
   const usersQuery = useQuery({
     queryKey: ['users', { pageNumber: 1, pageSize: 50 }],
     queryFn: () => usersApi.getAll({ pageNumber: 1, pageSize: 50 }),
+    enabled: canManageSchedule,
   });
 
   const bookClassMutation = useMutation({
@@ -167,9 +170,11 @@ export function SchedulePage() {
           >
             {t.schedule.bookPtBtn}
           </Button>
-          <Button icon={<Plus className="h-4 w-4" />} onClick={() => setCreateClassOpen(true)}>
-            {t.schedule.newClassBtn}
-          </Button>
+          {canManageSchedule ? (
+            <Button icon={<Plus className="h-4 w-4" />} onClick={() => setCreateClassOpen(true)}>
+              {t.schedule.newClassBtn}
+            </Button>
+          ) : null}
         </div>
       }
     >
@@ -334,14 +339,16 @@ export function SchedulePage() {
                     <td className="whitespace-nowrap py-3 text-right">
                       {pb.status === 'Scheduled' ? (
                         <div className="inline-flex gap-1.5">
-                          <Button
-                            size="sm"
-                            loading={completePtMutation.isPending}
-                            icon={<CheckCircle2 className="h-3.5 w-3.5" />}
-                            onClick={() => completePtMutation.mutate(pb.id)}
-                          >
-                            {t.schedule.completePtBtn}
-                          </Button>
+                          {canManageSchedule ? (
+                            <Button
+                              size="sm"
+                              loading={completePtMutation.isPending}
+                              icon={<CheckCircle2 className="h-3.5 w-3.5" />}
+                              onClick={() => completePtMutation.mutate(pb.id)}
+                            >
+                              {t.schedule.completePtBtn}
+                            </Button>
+                          ) : null}
                           <Button
                             size="sm"
                             variant="outline"
@@ -500,6 +507,7 @@ export function SchedulePage() {
         <CreatePtBookingModal
           trainers={trainers}
           members={members}
+          selfMemberId={isMember && Number(user?.sub) > 0 ? Number(user?.sub) : undefined}
           onClose={() => setCreatePtOpen(false)}
           onCreated={() => {
             setCreatePtOpen(false);
@@ -670,18 +678,20 @@ function CreateClassModal({
 function CreatePtBookingModal({
   trainers,
   members,
+  selfMemberId,
   onClose,
   onCreated,
 }: {
   trainers: Array<{ id: number; fullName: string; specialty: string }>;
   members: Array<{ id: number; fullName: string; username: string; remainingPtSessions?: number }>;
+  selfMemberId?: number;
   onClose: () => void;
   onCreated: () => void;
 }) {
   const { t } = useLanguage();
   const { showToast } = useToast();
   const [trainerId, setTrainerId] = useState('');
-  const [userId, setUserId] = useState('');
+  const [userId, setUserId] = useState(selfMemberId ? String(selfMemberId) : '');
   const [startTime, setStartTime] = useState(
     new Date(Date.now() + 2 * 3600 * 1000).toISOString().slice(0, 16)
   );
@@ -728,21 +738,23 @@ function CreatePtBookingModal({
               ))}
             </select>
           </FormField>
-          <FormField id="pt-member" label={t.schedule.selectMemberLabel} required>
-            <select
-              id="pt-member"
-              value={userId}
-              onChange={(e) => setUserId(e.target.value)}
-              className={inputBaseClass}
-            >
-              <option value="">{t.schedule.selectMemberPlaceholder}</option>
-              {members.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.fullName} ({m.remainingPtSessions ?? 0} PT)
-                </option>
-              ))}
-            </select>
-          </FormField>
+          {!selfMemberId ? (
+            <FormField id="pt-member" label={t.schedule.selectMemberLabel} required>
+              <select
+                id="pt-member"
+                value={userId}
+                onChange={(e) => setUserId(e.target.value)}
+                className={inputBaseClass}
+              >
+                <option value="">{t.schedule.selectMemberPlaceholder}</option>
+                {members.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.fullName} ({m.remainingPtSessions ?? 0} PT)
+                  </option>
+                ))}
+              </select>
+            </FormField>
+          ) : null}
           <FormField id="pt-start" label={t.schedule.startLabel}>
             <input
               id="pt-start"

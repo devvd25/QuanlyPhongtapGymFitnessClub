@@ -41,10 +41,32 @@ namespace QuanlyPhongtapGymFitnessClub.Services
 
         public async Task<(bool IsSuccess, string Message, UserResponseDto? Data)> RegisterAsync(UserRegisterDto request)
         {
-            var existingUser = await _userRepo.GetByUsernameOrEmailAsync(request.Username, request.Email);
+            var trimmedUsername = request.Username.Trim();
+            var trimmedEmail = request.Email.Trim();
+
+            var existingUser = await _userRepo.GetByUsernameOrEmailAsync(trimmedUsername, trimmedEmail);
             if (existingUser != null)
             {
                 return (false, "Username hoặc Email đã được sử dụng.", null);
+            }
+
+            var uLower = trimmedUsername.ToLowerInvariant();
+            var eLower = trimmedEmail.ToLowerInvariant();
+            if (uLower == "admin"
+                || await _db.Staffs.AnyAsync(s => s.Username.ToLower() == uLower || s.Email.ToLower() == eLower)
+                || await _db.Trainers.AnyAsync(t => t.Username.ToLower() == uLower || t.Email.ToLower() == eLower))
+            {
+                return (false, "Username hoặc Email đã được sử dụng trong hệ thống.", null);
+            }
+
+            if (request.DateOfBirth.HasValue)
+            {
+                var today = DateTime.UtcNow.Date;
+                var dob = request.DateOfBirth.Value.Date;
+                if (dob > today || dob < today.AddYears(-110))
+                {
+                    return (false, "Ngày sinh không hợp lệ.", null);
+                }
             }
 
             CreatePasswordHash(request.Password, out byte[] passwordHash, out byte[] passwordSalt);
@@ -56,8 +78,8 @@ namespace QuanlyPhongtapGymFitnessClub.Services
 
             var newUser = new User
             {
-                Username            = request.Username.Trim(),
-                Email               = request.Email.Trim(),
+                Username            = trimmedUsername,
+                Email               = trimmedEmail,
                 PasswordHash        = passwordHash,
                 PasswordSalt        = passwordSalt,
                 FullName            = request.FullName.Trim(),

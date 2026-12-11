@@ -12,6 +12,8 @@ export const invoicesApi = {
       query: params,
     }),
 
+  getMine: () => apiRequest<InvoiceResponseDto[]>('/api/Invoices/my'),
+
   getById: (id: number) => apiRequest<InvoiceResponseDto>(`/api/Invoices/${id}`),
 
   create: (payload: InvoiceCreateDto) =>

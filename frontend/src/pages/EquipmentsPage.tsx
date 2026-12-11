@@ -17,7 +17,7 @@ import { useToast } from '../components/ui/ToastProvider';
 
 export function EquipmentsPage() {
   const { t, lang } = useLanguage();
-  const { isAdmin } = useAuth();
+  const { isAdmin, isStaffOrAdmin } = useAuth();
   const { showToast } = useToast();
   const queryClient = useQueryClient();
 
@@ -97,9 +97,11 @@ export function EquipmentsPage() {
       title={t.equipments.title}
       subtitle={t.equipments.subtitle}
       actions={
-        <Button icon={<Plus className="h-4 w-4" />} onClick={() => setCreateOpen(true)}>
-          {t.equipments.addBtn}
-        </Button>
+        isStaffOrAdmin ? (
+          <Button icon={<Plus className="h-4 w-4" />} onClick={() => setCreateOpen(true)}>
+            {t.equipments.addBtn}
+          </Button>
+        ) : undefined
       }
     >
       <BlockCard>

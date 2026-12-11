@@ -1,9 +1,13 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import jsQR from 'jsqr';
 import {
   Activity,
   AlertTriangle,
+  Camera,
+  CameraOff,
   CheckCircle2,
+  ImageUp,
   LogOut,
   QrCode,
   ShieldX,
@@ -22,6 +26,25 @@ import { FormField, inputBaseClass } from '../components/ui/FormField';
 import { EmptyState, ErrorBanner, SkeletonBlock } from '../components/ui/Feedback';
 import { useToast } from '../components/ui/ToastProvider';
 
+function playScanBeep(granted: boolean) {
+  try {
+    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.value = granted ? 880 : 280;
+    gain.gain.value = 0.08;
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + (granted ? 0.14 : 0.25));
+  } catch {
+    // Ignore audio context restrictions
+  }
+}
+
 export function CheckInPage() {
   const { t, lang } = useLanguage();
   const { showToast } = useToast();
@@ -30,6 +53,16 @@ export function CheckInPage() {
   const [identifier, setIdentifier] = useState('');
   const [checkInType, setCheckInType] = useState('GymFloor');
   const [lastScan, setLastScan] = useState<CheckInScanResponse | null>(null);
+  const [cameraOpen, setCameraOpen] = useState(false);
+  const [cameraErr, setCameraErr] = useState<string | null>(null);
+
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const rafRef = useRef<number | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const checkInTypeRef = useRef(checkInType);
+  checkInTypeRef.current = checkInType;
 
   const liveQuery = useQuery({
     queryKey: ['checkins', 'live'],
@@ -43,20 +76,22 @@ export function CheckInPage() {
   });
 
   const scanMutation = useMutation({
-    mutationFn: () =>
+    mutationFn: (overrideIdentifier?: string) =>
       checkInsApi.scan({
-        identifier: identifier.trim(),
-        checkInType,
+        identifier: (overrideIdentifier ?? identifier).trim(),
+        checkInType: checkInTypeRef.current,
       }),
     onSuccess: (res) => {
       setLastScan(res);
       setIdentifier('');
+      playScanBeep(res.granted);
       showToast(res.granted ? (res.alreadyCheckedIn ? 'info' : 'success') : 'error', res.message);
       queryClient.invalidateQueries({ queryKey: ['checkins'] });
       queryClient.invalidateQueries({ queryKey: ['analytics'] });
     },
     onError: (err) => {
       setLastScan(null);
+      playScanBeep(false);
       showToast('error', err instanceof ApiError ? err.message : t.common.networkError);
     },
   });
@@ -74,10 +109,115 @@ export function CheckInPage() {
     },
   });
 
+  const stopCamera = useCallback(() => {
+    if (rafRef.current !== null) {
+      window.cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+    }
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((track) => track.stop());
+      streamRef.current = null;
+    }
+    setCameraOpen(false);
+  }, []);
+
+  useEffect(() => {
+    return () => stopCamera();
+  }, [stopCamera]);
+
+  const startCamera = async () => {
+    setCameraErr(null);
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setCameraErr(t.checkin.cameraError);
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: 'environment' },
+        audio: false,
+      });
+      streamRef.current = stream;
+      setCameraOpen(true);
+
+      // Attach stream after video element renders
+      window.setTimeout(() => {
+        const video = videoRef.current;
+        if (!video) return;
+        video.srcObject = stream;
+        void video.play();
+
+        let lastTick = 0;
+        const scanFrame = (ts: number) => {
+          if (!streamRef.current) return;
+          if (ts - lastTick > 160 && video.readyState === video.HAVE_ENOUGH_DATA) {
+            lastTick = ts;
+            const canvas = canvasRef.current;
+            if (canvas && video.videoWidth > 0 && video.videoHeight > 0) {
+              canvas.width = video.videoWidth;
+              canvas.height = video.videoHeight;
+              const ctx = canvas.getContext('2d', { willReadFrequently: true });
+              if (ctx) {
+                ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+                const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+                const decoded = jsQR(imgData.data, imgData.width, imgData.height, {
+                  inversionAttempts: 'dontInvert',
+                });
+                if (decoded?.data?.trim()) {
+                  const code = decoded.data.trim();
+                  stopCamera();
+                  setIdentifier(code);
+                  showToast('info', t.checkin.qrDetectedToast.replace('{code}', code));
+                  scanMutation.mutate(code);
+                  return;
+                }
+              }
+            }
+          }
+          rafRef.current = window.requestAnimationFrame(scanFrame);
+        };
+        rafRef.current = window.requestAnimationFrame(scanFrame);
+      }, 60);
+    } catch {
+      stopCamera();
+      setCameraErr(t.checkin.cameraError);
+    }
+  };
+
+  const handleScanImage = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        canvas.width = img.width;
+        canvas.height = img.height;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return;
+        ctx.drawImage(img, 0, 0);
+        const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        const decoded = jsQR(imgData.data, imgData.width, imgData.height);
+        if (decoded?.data?.trim()) {
+          const code = decoded.data.trim();
+          setIdentifier(code);
+          showToast('info', t.checkin.qrDetectedToast.replace('{code}', code));
+          scanMutation.mutate(code);
+        } else {
+          showToast('error', t.checkin.qrImageNotFound);
+        }
+      };
+      img.src = String(reader.result);
+    };
+    reader.readAsDataURL(file);
+  };
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!identifier.trim()) return;
-    scanMutation.mutate();
+    scanMutation.mutate(identifier.trim());
   };
 
   const getZoneLabel = (zone: string) => {
@@ -140,12 +280,84 @@ export function CheckInPage() {
       {/* Scanner Box + Result */}
       <div className="grid gap-6 lg:grid-cols-12">
         <BlockCard accent="primary" className="space-y-4 lg:col-span-6">
-          <div className="flex items-center gap-2">
-            <QrCode className="h-5 w-5 text-[var(--color-primary)]" aria-hidden="true" />
-            <h2 className="font-display text-2xl font-bold uppercase text-white">
-              {t.checkin.scanCardTitle}
-            </h2>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <QrCode className="h-5 w-5 text-[var(--color-primary)]" aria-hidden="true" />
+              <h2 className="font-display text-2xl font-bold uppercase text-white">
+                {t.checkin.scanCardTitle}
+              </h2>
+            </div>
+
+            <div className="flex flex-wrap gap-2">
+              {cameraOpen ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="danger"
+                  icon={<CameraOff className="h-4 w-4" />}
+                  onClick={stopCamera}
+                >
+                  {t.checkin.stopCameraBtn}
+                </Button>
+              ) : (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  icon={<Camera className="h-4 w-4" />}
+                  onClick={startCamera}
+                >
+                  {t.checkin.openCameraBtn}
+                </Button>
+              )}
+
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                icon={<ImageUp className="h-4 w-4" />}
+                onClick={() => fileInputRef.current?.click()}
+              >
+                {t.checkin.scanImageBtn}
+              </Button>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={handleScanImage}
+              />
+            </div>
           </div>
+
+          {cameraErr ? (
+            <div
+              role="alert"
+              className="rounded-lg border border-amber-500/50 bg-amber-950/30 p-3 text-xs text-amber-200"
+            >
+              {cameraErr}
+            </div>
+          ) : null}
+
+          {cameraOpen ? (
+            <div className="space-y-2 rounded-xl border border-[var(--color-primary)]/60 bg-black p-3">
+              <div className="relative overflow-hidden rounded-lg bg-zinc-950">
+                <video
+                  ref={videoRef}
+                  playsInline
+                  muted
+                  className="mx-auto max-h-64 w-full object-cover"
+                />
+                <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+                  <div className="h-40 w-40 rounded-xl border-2 border-[var(--color-primary)] shadow-[0_0_0_9999px_rgba(0,0,0,0.4)]" />
+                </div>
+              </div>
+              <canvas ref={canvasRef} className="hidden" />
+              <p className="text-center text-xs text-[var(--text-secondary)]">
+                {t.checkin.cameraActiveHint}
+              </p>
+            </div>
+          ) : null}
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <FormField id="checkin-identifier" label={t.checkin.identifierLabel} required>
@@ -153,9 +365,10 @@ export function CheckInPage() {
                 id="checkin-identifier"
                 type="text"
                 autoFocus
+                autoComplete="off"
                 value={identifier}
                 onChange={(e) => setIdentifier(e.target.value)}
-                placeholder="GYM-00001 / nguyenvana / 0901234567"
+                placeholder="GYM-00001 / minhkhoi / 0901234567"
                 className={inputBaseClass}
               />
             </FormField>
@@ -322,6 +535,7 @@ export function CheckInPage() {
                   <th className="whitespace-nowrap py-2.5 pr-3">{t.checkin.colCardCode}</th>
                   <th className="whitespace-nowrap py-2.5 pr-3">{t.checkin.colMember}</th>
                   <th className="whitespace-nowrap py-2.5 pr-3">{t.checkin.colZone}</th>
+                  <th className="whitespace-nowrap py-2.5 pr-3">{t.checkin.colStaff}</th>
                   <th className="whitespace-nowrap py-2.5 pr-3">{t.checkin.colStatus}</th>
                   <th className="whitespace-nowrap py-2.5 pr-3">{t.checkin.colCheckIn}</th>
                   <th className="whitespace-nowrap py-2.5">{t.checkin.colCheckOut}</th>
@@ -338,6 +552,9 @@ export function CheckInPage() {
                     </td>
                     <td className="whitespace-nowrap py-2.5 pr-3 text-[var(--text-secondary)]">
                       {getZoneLabel(log.checkInType)}
+                    </td>
+                    <td className="whitespace-nowrap py-2.5 pr-3 text-xs text-[var(--text-muted)]">
+                      {log.staffName ?? '—'}
                     </td>
                     <td className="whitespace-nowrap py-2.5 pr-3">
                       <Badge tone={log.status === 'Granted' ? 'success' : 'danger'}>

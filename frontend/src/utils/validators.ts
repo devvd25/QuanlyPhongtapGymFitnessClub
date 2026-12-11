@@ -68,15 +68,34 @@ export function buildMemberRegisterSchema(t: TranslationDictionary) {
       .max(15, t.validation.phoneMax)
       .regex(PHONE_REGEX, t.validation.phoneInvalid),
     gender: z.string().default('Male'),
-    dateOfBirth: z.string().optional().nullable(),
+    dateOfBirth: z
+      .string()
+      .optional()
+      .nullable()
+      .refine(
+        (val) => {
+          if (!val) return true;
+          const age = calculateAge(val);
+          return age !== null && age >= 10 && age <= 100;
+        },
+        { message: t.validation.ageRangeMember }
+      ),
     address: z.string().max(200, t.validation.addressMax).optional().nullable(),
     heightCm: z.preprocess(
       (v) => (v === '' || v === null || v === undefined ? undefined : Number(v)),
-      z.number().min(50, t.validation.heightRange).max(250, t.validation.heightRange).optional()
+      z
+        .number({ invalid_type_error: t.validation.heightRange })
+        .min(50, t.validation.heightRange)
+        .max(250, t.validation.heightRange)
+        .optional()
     ),
     weightKg: z.preprocess(
       (v) => (v === '' || v === null || v === undefined ? undefined : Number(v)),
-      z.number().min(20, t.validation.weightRange).max(300, t.validation.weightRange).optional()
+      z
+        .number({ invalid_type_error: t.validation.weightRange })
+        .min(20, t.validation.weightRange)
+        .max(300, t.validation.weightRange)
+        .optional()
     ),
     fitnessGoal: z.string().max(200).optional().nullable(),
     healthNotes: z.string().max(500).optional().nullable(),

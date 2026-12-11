@@ -185,7 +185,12 @@ export function MemberPortalPage() {
             </div>
 
             <div className="flex flex-col items-center gap-4 rounded-2xl border border-[var(--color-primary)]/40 bg-gradient-to-br from-zinc-900 to-black p-6 text-center">
-              <QrCodeDisplay value={cardCode} size={180} alt={`QR ${cardCode}`} />
+              <QrCodeDisplay
+                value={cardCode}
+                size={180}
+                alt={`QR ${cardCode}`}
+                downloadLabel={t.portal.downloadQrBtn}
+              />
               <div>
                 <p className="font-mono text-xl font-bold tracking-widest text-[var(--color-primary)]">
                   {cardCode}
@@ -259,6 +264,8 @@ export function MemberPortalPage() {
                   <FormField id="portal-promo" label={t.portal.promoLabel}>
                     <input
                       id="portal-promo"
+                      name="voucher_promo_code"
+                      autoComplete="off"
                       value={promoCode}
                       onChange={(e) => setPromoCode(e.target.value.toUpperCase())}
                       placeholder="WELCOME10"

@@ -26,6 +26,7 @@ namespace QuanlyPhongtapGymFitnessClub.Controllers
             _audit = audit;
         }
 
+        [Authorize(Roles = "Admin,Staff,Trainer")]
         [HttpGet]
         public async Task<ActionResult<PagedResult<UserResponseDto>>> GetAll([FromQuery] UserQueryParameters queryParams)
         {
@@ -33,9 +34,15 @@ namespace QuanlyPhongtapGymFitnessClub.Controllers
             return Ok(result);
         }
 
+        [Authorize]
         [HttpGet("{id:int}")]
         public async Task<ActionResult<UserResponseDto>> GetById(int id)
         {
+            var role = User.FindFirstValue(ClaimTypes.Role) ?? User.FindFirstValue("role") ?? string.Empty;
+            var sub = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub") ?? string.Empty;
+            if (role == "Member" && (!int.TryParse(sub, out int uid) || uid != id))
+                return Forbid();
+
             var user = await _userService.GetByIdAsync(id);
             if (user == null)
             {
@@ -45,6 +52,7 @@ namespace QuanlyPhongtapGymFitnessClub.Controllers
             return Ok(user);
         }
 
+        [AllowAnonymous]
         [HttpPost("register")]
         [EnableRateLimiting("AuthPolicy")]
         public async Task<ActionResult<UserResponseDto>> Register([FromBody] UserRegisterDto request)
@@ -61,6 +69,7 @@ namespace QuanlyPhongtapGymFitnessClub.Controllers
             return CreatedAtAction(nameof(GetById), new { id = result.Data!.Id }, result.Data);
         }
 
+        [AllowAnonymous]
         [HttpPost("login")]
         [EnableRateLimiting("AuthPolicy")]
         public async Task<IActionResult> Login([FromBody] UserLoginDto dto)
@@ -86,6 +95,7 @@ namespace QuanlyPhongtapGymFitnessClub.Controllers
             });
         }
 
+        [Authorize(Roles = "Admin,Staff")]
         [HttpPut("{id:int}")]
         public async Task<IActionResult> Update(int id, [FromBody] UserUpdateDto request)
         {
@@ -98,6 +108,7 @@ namespace QuanlyPhongtapGymFitnessClub.Controllers
             return Ok(new { message = result.Message });
         }
 
+        [Authorize(Roles = "Admin,Staff")]
         [HttpPost("{id:int}/renew")]
         public async Task<IActionResult> RenewMembership(int id, [FromBody] RenewMembershipDto request)
         {
@@ -118,6 +129,7 @@ namespace QuanlyPhongtapGymFitnessClub.Controllers
             });
         }
 
+        [Authorize(Roles = "Admin,Staff,Trainer")]
         [HttpPost("{id:int}/use-pt-session")]
         public async Task<IActionResult> UsePtSession(int id)
         {

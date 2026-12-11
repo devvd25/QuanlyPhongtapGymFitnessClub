@@ -40,11 +40,12 @@ namespace QuanlyPhongtapGymFitnessClub.Services
         {
             var adminUsername = _configuration["AdminAccount:Username"] ?? "admin";
             var adminPassword = _configuration["AdminAccount:Password"] ?? "Admin@123";
+            var adminFullName = _configuration["AdminAccount:FullName"] ?? "Nguyễn Hoàng Nam";
 
             // 1. Tài khoản Quản trị viên (Admin)
             if (dto.Username == adminUsername && dto.Password == adminPassword)
             {
-                return await IssueTokensAsync(0, adminUsername, "Administrator", "Admin", ipAddress);
+                return await IssueTokensAsync(0, adminUsername, adminFullName, "Admin", ipAddress);
             }
 
             // 2. Tài khoản Nhân viên (Staff)
@@ -96,9 +97,10 @@ namespace QuanlyPhongtapGymFitnessClub.Services
             }
 
             // Khôi phục đúng FullName theo vai trò khi xoay vòng Refresh Token
+            var adminFullName = _configuration["AdminAccount:FullName"] ?? "Nguyễn Hoàng Nam";
             string resolvedFullName = stored.Role switch
             {
-                "Admin" => "Administrator",
+                "Admin" => adminFullName,
                 "Staff" => (await _db.Staffs.AsNoTracking().FirstOrDefaultAsync(s => s.Id == stored.AccountId))?.FullName ?? stored.Username,
                 "Trainer" => (await _db.Trainers.AsNoTracking().FirstOrDefaultAsync(t => t.Id == stored.AccountId))?.FullName ?? stored.Username,
                 _ => (await _db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == stored.AccountId && !u.IsDeleted))?.FullName ?? stored.Username
@@ -189,7 +191,8 @@ namespace QuanlyPhongtapGymFitnessClub.Services
         {
             if (role == "Admin")
             {
-                return new { id = 0, username, fullName = "Administrator", role = "Admin" };
+                var adminFullName = _configuration["AdminAccount:FullName"] ?? "Nguyễn Hoàng Nam";
+                return new { id = 0, username, fullName = adminFullName, email = "admin@pulsefit.vn", phone = "0905000001", role = "Admin" };
             }
 
             if (role == "Staff")

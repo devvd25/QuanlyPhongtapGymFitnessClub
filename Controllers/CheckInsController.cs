@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using QuanlyPhongtapGymFitnessClub.Data;
@@ -13,6 +14,7 @@ namespace QuanlyPhongtapGymFitnessClub.Controllers
     /// </summary>
     [ApiController]
     [Route("api/[controller]")]
+    [Authorize(Roles = "Admin,Staff")]
     public class CheckInsController : ControllerBase
     {
         private readonly AppDbContext _db;
@@ -159,13 +161,14 @@ namespace QuanlyPhongtapGymFitnessClub.Controllers
 
             if (granted && existingActive != null)
             {
+                var localCheckInTime = DateTime.SpecifyKind(existingActive.CheckInTime, DateTimeKind.Utc).ToLocalTime();
                 return Ok(new
                 {
                     id = existingActive.Id,
                     granted = true,
                     alreadyCheckedIn = true,
                     status = "Granted",
-                    message = $"Hội viên {user.FullName} hiện đang có mặt trong phòng tập (vào lúc {existingActive.CheckInTime.ToLocalTime():HH:mm}).",
+                    message = $"Hội viên {user.FullName} hiện đang có mặt trong phòng tập (vào lúc {localCheckInTime:HH:mm}).",
                     daysRemaining,
                     expiringSoon = daysRemaining <= 7,
                     member = new
@@ -192,10 +195,22 @@ namespace QuanlyPhongtapGymFitnessClub.Controllers
                         ? "Thẻ hội viên đã hết hạn. Vui lòng gia hạn tại quầy lễ tân."
                         : $"Thẻ hội viên đang ở trạng thái '{user.MembershipStatus}'.";
 
+            var actor = User.FindFirstValue("name") ?? "reception";
+            var actorRole = User.FindFirstValue(ClaimTypes.Role) ?? User.FindFirstValue("role") ?? "Staff";
+            int? resolvedStaffId = dto.StaffId;
+            if (!resolvedStaffId.HasValue && actorRole == "Staff")
+            {
+                var sub = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
+                if (int.TryParse(sub, out int staffUid) && staffUid > 0)
+                {
+                    resolvedStaffId = staffUid;
+                }
+            }
+
             var log = new CheckInLog
             {
                 UserId         = user.Id,
-                StaffId        = dto.StaffId,
+                StaffId        = resolvedStaffId,
                 MemberCardCode = user.MemberCardCode,
                 CheckInTime    = now,
                 CheckInType    = string.IsNullOrWhiteSpace(dto.CheckInType) ? "GymFloor" : dto.CheckInType,
@@ -206,8 +221,6 @@ namespace QuanlyPhongtapGymFitnessClub.Controllers
             _db.CheckInLogs.Add(log);
             await _db.SaveChangesAsync();
 
-            var actor = User.FindFirstValue("name") ?? "reception";
-            var actorRole = User.FindFirstValue(ClaimTypes.Role) ?? User.FindFirstValue("role") ?? "Staff";
             await _audit.LogAsync(actor, actorRole, "CHECKIN", "User", user.Id.ToString(), $"{log.Status}: {user.FullName} ({user.MemberCardCode})");
 
             return Ok(new

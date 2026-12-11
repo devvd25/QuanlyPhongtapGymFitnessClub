@@ -54,6 +54,7 @@ export interface TranslationDictionary {
     equipments: string;
     files: string;
     portal: string;
+    shop: string;
     auditLogs: string;
     login: string;
     register: string;
@@ -86,28 +87,84 @@ export interface TranslationDictionary {
     heroLine1: string;
     heroAccent: string;
     heroSubtitle: string;
+    heroTrustHours: string;
+    heroTrustRating: string;
+    heroTrustGear: string;
     ctaDashboard: string;
     ctaRegister: string;
     ctaLogin: string;
+    ctaViewPricing: string;
+    navFacilities: string;
+    navPackages: string;
+    navClasses: string;
+    navTrainers: string;
+    navBmi: string;
+    navShop: string;
     pulseTitle: string;
+    pulseLiveBadge: string;
     pulseMembers: string;
     pulseTrainers: string;
     pulseProducts: string;
     pulseInvoices: string;
+    facilitiesTitle: string;
+    facilitiesSubtitle: string;
+    facCardioTitle: string;
+    facCardioDesc: string;
+    facStudioTitle: string;
+    facStudioDesc: string;
+    facBoxingTitle: string;
+    facBoxingDesc: string;
+    facSmartTitle: string;
+    facSmartDesc: string;
     packagesTitle: string;
     packagesSubtitle: string;
+    packagePopularBadge: string;
     packageSelectCta: string;
     packageMonthsSuffix: string;
     packagePtIncluded: string;
     packageStandardAccess: string;
+    packageQrIncluded: string;
+    classesTitle: string;
+    classesSubtitle: string;
+    classesBookCta: string;
+    classesEmpty: string;
+    classesSlotsLeft: string;
     trainersTitle: string;
     trainersSubtitle: string;
     viewAllTrainers: string;
+    bmiTitle: string;
+    bmiSubtitle: string;
+    bmiResultLabel: string;
+    bmiAdviceUnderweight: string;
+    bmiAdviceNormal: string;
+    bmiAdviceOverweight: string;
+    bmiAdviceObese: string;
+    bmiRecommendedPkg: string;
+    bmiActionCta: string;
     productsTitle: string;
     productsSubtitle: string;
     viewAllProducts: string;
+    productGuestBuyCta: string;
+    faqTitle: string;
+    faqSubtitle: string;
+    faq1Q: string;
+    faq1A: string;
+    faq2Q: string;
+    faq2A: string;
+    faq3Q: string;
+    faq3A: string;
+    faq4Q: string;
+    faq4A: string;
     ctaBannerTitle: string;
     ctaBannerSubtitle: string;
+    footerAbout: string;
+    footerAddressLabel: string;
+    footerAddress: string;
+    footerHoursLabel: string;
+    footerHours: string;
+    footerHotlineLabel: string;
+    footerLinksTitle: string;
+    footerCopyright: string;
   };
   auth: {
     loginTitle: string;
@@ -130,6 +187,8 @@ export interface TranslationDictionary {
     loginSuccess: string;
     registerSuccess: string;
     logoutSuccess: string;
+    showPassword: string;
+    hidePassword: string;
   };
   dashboard: {
     title: string;
@@ -391,11 +450,19 @@ export interface TranslationDictionary {
     colCardCode: string;
     colMember: string;
     colZone: string;
+    colStaff: string;
     colStatus: string;
     colCheckIn: string;
     colCheckOut: string;
     statusGranted: string;
     statusDenied: string;
+    openCameraBtn: string;
+    stopCameraBtn: string;
+    scanImageBtn: string;
+    cameraActiveHint: string;
+    cameraError: string;
+    qrImageNotFound: string;
+    qrDetectedToast: string;
   };
   schedule: {
     title: string;
@@ -517,6 +584,7 @@ export interface TranslationDictionary {
     title: string;
     subtitle: string;
     digitalCardTitle: string;
+    downloadQrBtn: string;
     cardInstruction: string;
     staffCardSubtitle: string;
     membershipExpiry: string;
@@ -552,6 +620,36 @@ export interface TranslationDictionary {
     emailLabel: string;
     phoneLabel: string;
   };
+  shop: {
+    title: string;
+    subtitle: string;
+    searchPlaceholder: string;
+    addToCart: string;
+    inCartCount: string;
+    outOfStock: string;
+    stockLeft: string;
+    cartTitle: string;
+    cartEmpty: string;
+    clearCart: string;
+    promoLabel: string;
+    applyPromo: string;
+    noteLabel: string;
+    notePlaceholder: string;
+    subtotal: string;
+    discount: string;
+    total: string;
+    checkoutVietQrBtn: string;
+    orderCreatedToast: string;
+    myOrdersTitle: string;
+    myOrdersEmpty: string;
+    colOrderCode: string;
+    colItems: string;
+    colTotal: string;
+    colStatus: string;
+    colDate: string;
+    payQrBtn: string;
+    defaultOrderNote: string;
+  };
   enums: {
     gender: Record<'Male' | 'Female' | 'Other', string>;
     package: Record<'Basic' | 'VIP' | 'Diamond', string>;
@@ -575,6 +673,7 @@ export interface TranslationDictionary {
     addressMax: string;
     heightRange: string;
     weightRange: string;
+    ageRangeMember: string;
     ageRangeTrainer: string;
     ageRangeStaff: string;
     hourlyRateRange: string;
@@ -647,6 +746,7 @@ export const viDict: TranslationDictionary = {
     equipments: 'Thiết bị',
     files: 'Tài liệu',
     portal: 'Thẻ QR & Portal',
+    shop: 'Mua hàng (Shop)',
     auditLogs: 'Nhật ký Audit',
     login: 'Đăng nhập',
     register: 'Đăng ký',
@@ -675,42 +775,98 @@ export const viDict: TranslationDictionary = {
     backToDashboard: 'Quay lại Bảng điều khiển',
   },
   landing: {
-    badge: 'DỮ LIỆU THỜI GIAN THỰC TỪ SQL SERVER API',
+    badge: 'CLB THỂ HÌNH & FITNESS CHUẨN 5 SAO • MỞ CỬA 05:30 – 22:00',
     heroLine1: 'BỨT PHÁ GIỚI HẠN',
     heroAccent: 'CHUẨN PHONG ĐỘ',
     heroSubtitle:
-      'Nền tảng vận hành toàn diện phòng tập thể hình: quản lý hội viên phân trang lớn, bảng giá gói tập động, điều phối HLV cá nhân, nhân sự trực ca, bán hàng POS trừ/hoàn kho tức thì và lưu trữ hồ sơ.',
+      'Không gian tập luyện hiện đại với hệ thống máy tập Technogym, đội ngũ HLV cá nhân chuyên nghiệp, lớp nhóm Yoga/HIIT/Boxing mỗi ngày, check-in QR 1 chạm và theo dõi tiến độ InBody trực tuyến.',
+    heroTrustHours: 'Mở cửa 05:30 – 22:00 mỗi ngày',
+    heroTrustRating: '4.9/5 từ hội viên thực tế',
+    heroTrustGear: '100% Thiết bị nhập khẩu',
     ctaDashboard: 'Vào bảng điều khiển',
-    ctaRegister: 'Đăng ký hội viên',
+    ctaRegister: 'Đăng ký hội viên ngay',
     ctaLogin: 'Đăng nhập tài khoản',
-    pulseTitle: 'NHỊP ĐẬP PHÒNG TẬP TRỰC TIẾP',
-    pulseMembers: 'Hội viên đang quản lý',
-    pulseTrainers: 'Huấn luyện viên chuyên môn',
-    pulseProducts: 'Sản phẩm sẵn kho',
-    pulseInvoices: 'Hóa đơn đã ghi nhận',
+    ctaViewPricing: 'Xem bảng giá gói tập',
+    navFacilities: 'Tiện ích',
+    navPackages: 'Gói tập',
+    navClasses: 'Lịch lớp',
+    navTrainers: 'HLV',
+    navBmi: 'Tính BMI',
+    navShop: 'Cửa hàng',
+    pulseTitle: 'NHỊP ĐẬP CÂU LẠC BỘ',
+    pulseLiveBadge: 'ĐANG HOẠT ĐỘNG',
+    pulseMembers: 'Hội viên đồng hành',
+    pulseTrainers: 'HLV chuyên môn cao',
+    pulseProducts: 'Sản phẩm Pro Shop',
+    pulseInvoices: 'Giao dịch thành công',
+    facilitiesTitle: 'KHÔNG GIAN & TIỆN ÍCH CHUẨN 5 SAO',
+    facilitiesSubtitle: 'Đầu tư đồng bộ từ khu tạ tự do, studio nhóm cho đến trải nghiệm số hóa thông minh.',
+    facCardioTitle: 'Khu Cardio & Strength',
+    facCardioDesc: 'Dàn máy chạy bộ Technogym, Smith Machine, khu tạ rời chuẩn thi đấu được bảo trì định kỳ.',
+    facStudioTitle: 'Studio Yoga & HIIT',
+    facStudioDesc: 'Phòng tập ánh sáng tự nhiên, sàn giảm chấn chuyên dụng cho Yoga, Pilates, Zumba và HIIT.',
+    facBoxingTitle: 'Boxing & Functional',
+    facBoxingDesc: 'Khu sàn đấm bốc, bao cát và dụng cụ chức năng rèn luyện phản xạ, đốt năng lượng tối đa.',
+    facSmartTitle: 'Check-in QR & InBody',
+    facSmartDesc: 'Thẻ hội viên QR điện tử ngay trên điện thoại, theo dõi biểu đồ BMI/InBody và thanh toán VietQR.',
     packagesTitle: 'BẢNG GIÁ GÓI TẬP HỘI VIÊN',
-    packagesSubtitle: 'Giá gói tập, thời hạn và số buổi PT đồng bộ trực tiếp từ API /api/MembershipPackages.',
+    packagesSubtitle: 'Minh bạch quyền lợi, thời hạn linh hoạt và tặng kèm buổi tập 1-kèm-1 cùng Huấn luyện viên.',
+    packagePopularBadge: 'PHỔ BIẾN NHẤT',
     packageSelectCta: 'Đăng ký gói này',
     packageMonthsSuffix: 'tháng',
     packagePtIncluded: 'Tặng kèm {count} buổi tập PT 1-kèm-1',
-    packageStandardAccess: 'Tập luyện toàn thời gian tại khu vực máy tập tiêu chuẩn',
+    packageStandardAccess: 'Tập luyện toàn thời gian tại tất cả khu vực máy tập',
+    packageQrIncluded: 'Tích hợp thẻ QR điện tử & theo dõi tiến độ InBody',
+    classesTitle: 'LỊCH LỚP HỌC NHÓM SẮP DIỄN RA',
+    classesSubtitle: 'Đa dạng bộ môn từ Yoga thư giãn đến HIIT đốt mỡ và Kickboxing — giữ chỗ nhanh chống quá tải.',
+    classesBookCta: 'Đăng ký giữ chỗ',
+    classesEmpty: 'Lịch lớp mới đang được cập nhật, vui lòng quay lại sau.',
+    classesSlotsLeft: 'Còn {count} chỗ trống',
     trainersTitle: 'ĐỘI NGŨ HUẤN LUYỆN VIÊN TIÊU BIỂU',
-    trainersSubtitle: 'Dữ liệu đồng bộ trực tiếp từ API Huấn luyện viên theo thời gian thực.',
+    trainersSubtitle: 'Các chuyên gia thể hình, dinh dưỡng và phục hồi có chứng chỉ quốc tế đồng hành 1-kèm-1.',
     viewAllTrainers: 'Quản lý toàn bộ HLV',
-    productsTitle: 'SẢN PHẨM SẴN SÀNG TẠI QUẦY',
-    productsSubtitle: 'Thực phẩm bổ sung, đồ uống và phụ kiện lấy từ kho hàng thực tế.',
+    bmiTitle: 'CÔNG CỤ TÍNH BMI & GỢI Ý LỘ TRÌNH MIỄN PHÍ',
+    bmiSubtitle: 'Nhập chiều cao và cân nặng của bạn để xem chỉ số cơ thể và gói tập phù hợp nhất tại PulseFit.',
+    bmiResultLabel: 'Chỉ số BMI của bạn',
+    bmiAdviceUnderweight: 'Cơ thể đang thiếu cân nhẹ — nên ưu tiên giáo án tăng cơ kết hợp thực phẩm bổ sung Whey/Creatine và PT kèm kỹ thuật.',
+    bmiAdviceNormal: 'Chỉ số cơ thể rất cân đối! Duy trì lịch tập 3–4 buổi/tuần kết hợp lớp nhóm HIIT hoặc Yoga để tăng độ săn chắc.',
+    bmiAdviceOverweight: 'Đang thừa cân nhẹ — lộ trình Cardio + HIIT đốt mỡ và theo dõi InBody hàng tuần sẽ giúp cải thiện vóc dáng nhanh chóng.',
+    bmiAdviceObese: 'Nên tập luyện có HLV 1-kèm-1 hướng dẫn chuẩn khớp, kết hợp giáo án dinh dưỡng kiểm soát calo an toàn và bền vững.',
+    bmiRecommendedPkg: 'Gói tập khuyên dùng',
+    bmiActionCta: 'Đăng ký theo lộ trình này',
+    productsTitle: 'PRO SHOP — SẢN PHẨM SẴN SÀNG TẠI QUẦY',
+    productsSubtitle: 'Bình lắc Shaker, Whey Protein, BCAA, găng tay, dây kéo lưng và đồ uống năng lượng chính hãng.',
     viewAllProducts: 'Xem toàn bộ kho hàng',
-    ctaBannerTitle: 'SẴN SÀNG VẬN HÀNH PHÒNG TẬP CHUYÊN NGHIỆP?',
-    ctaBannerSubtitle: 'Đăng nhập bằng tài khoản quản trị hoặc hội viên để trải nghiệm đầy đủ phân quyền JWT.',
+    productGuestBuyCta: 'Đăng nhập để đặt mua',
+    faqTitle: 'CÂU HỎI THƯỜNG GẶP',
+    faqSubtitle: 'Giải đáp nhanh các thắc mắc phổ biến trước khi bắt đầu tập luyện tại PulseFit Club.',
+    faq1Q: 'Câu lạc bộ mở cửa khung giờ nào trong tuần?',
+    faq1A: 'PulseFit Club mở cửa xuyên suốt từ 05:30 sáng đến 22:00 tối tất cả các ngày từ Thứ 2 đến Chủ Nhật (bao gồm ngày lễ).',
+    faq2Q: 'Tôi có thể đăng ký hội viên và thanh toán online không?',
+    faq2A: 'Hoàn toàn được! Bạn chỉ cần bấm "Đăng ký hội viên", chọn gói tập mong muốn, nhập mã khuyến mãi (như WELCOME10) và thanh toán qua mã VietQR trong 30 giây.',
+    faq3Q: 'Thẻ tập QR điện tử sử dụng như thế nào khi đến phòng tập?',
+    faq3A: 'Sau khi đăng nhập vào Cổng Hội viên, bạn chỉ cần mở mã QR cá nhân trên điện thoại đưa cho lễ tân quét tại cổng Check-in — không cần mang thẻ cứng.',
+    faq4Q: 'Người mới bắt đầu chưa biết tập máy có được hướng dẫn không?',
+    faq4A: 'Có! Các gói VIP và Diamond đều tặng kèm từ 6 đến 24 buổi tập 1-kèm-1 cùng HLV cá nhân, đồng thời bạn được đo chỉ số InBody và thiết kế lộ trình riêng.',
+    ctaBannerTitle: 'SẴN SÀNG BẮT ĐẦU HÀNH TRÌNH THAY ĐỔI VÓC DÁNG?',
+    ctaBannerSubtitle: 'Đăng ký tài khoản hội viên miễn phí hôm nay để nhận ưu đãi giảm 10% với mã WELCOME10.',
+    footerAbout: 'Hệ thống phòng tập Gym & Fitness hiện đại tích hợp công nghệ quản lý thông minh, thẻ QR check-in và huấn luyện cá nhân hóa.',
+    footerAddressLabel: 'Địa chỉ CLB',
+    footerAddress: '120 Nguyễn Văn Linh, Quận Hải Châu, TP. Đà Nẵng',
+    footerHoursLabel: 'Giờ mở cửa',
+    footerHours: '05:30 – 22:00 (Thứ 2 – Chủ Nhật)',
+    footerHotlineLabel: 'Hotline tư vấn',
+    footerLinksTitle: 'Khám phá nhanh',
+    footerCopyright: '© 2026 PulseFit Gym Fitness Club. Bảo lưu mọi quyền.',
   },
   auth: {
     loginTitle: 'ĐĂNG NHẬP HỆ THỐNG',
-    loginSubtitle: 'Xác thực JWT qua endpoint POST /api/Users/login để mở khóa phân quyền.',
+    loginSubtitle: 'Đăng nhập bằng tài khoản Hội viên, Huấn luyện viên, Nhân viên hoặc Quản trị viên.',
     username: 'Tên đăng nhập',
     password: 'Mật khẩu',
     signIn: 'Đăng nhập ngay',
     registerTitle: 'ĐĂNG KÝ HỘI VIÊN MỚI',
-    registerSubtitle: 'Tạo tài khoản hội viên mới trực tiếp vào bảng Users trong SQL Server.',
+    registerSubtitle: 'Tạo tài khoản hội viên PulseFit Club để nhận thẻ QR điện tử, theo dõi InBody và đặt lịch tập ngay hôm nay.',
     createAccount: 'Hoàn tất đăng ký',
     alreadyHaveAccount: 'Đã có tài khoản? Đăng nhập',
     noAccount: 'Chưa có tài khoản hội viên? Đăng ký mới',
@@ -724,6 +880,8 @@ export const viDict: TranslationDictionary = {
     loginSuccess: 'Đăng nhập thành công!',
     registerSuccess: 'Đăng ký hội viên thành công!',
     logoutSuccess: 'Đã đăng xuất khỏi hệ thống.',
+    showPassword: 'Hiện mật khẩu',
+    hidePassword: 'Ẩn mật khẩu',
   },
   dashboard: {
     title: 'BẢNG ĐIỀU KHIỂN VẬN HÀNH',
@@ -985,11 +1143,19 @@ export const viDict: TranslationDictionary = {
     colCardCode: 'Mã thẻ',
     colMember: 'Hội viên',
     colZone: 'Khu vực',
+    colStaff: 'Nhân viên trực',
     colStatus: 'Trạng thái',
     colCheckIn: 'Giờ vào',
     colCheckOut: 'Giờ ra',
     statusGranted: 'Cho phép',
     statusDenied: 'Từ chối',
+    openCameraBtn: 'Mở Camera quét QR',
+    stopCameraBtn: 'Tắt Camera',
+    scanImageBtn: 'Quét từ ảnh QR',
+    cameraActiveHint: 'Đưa mã QR trên điện thoại hoặc thẻ hội viên vào khung hình camera...',
+    cameraError: 'Không thể mở camera (hãy cấp quyền camera hoặc dùng nút "Quét từ ảnh QR").',
+    qrImageNotFound: 'Không tìm thấy mã QR hợp lệ trong ảnh đã chọn.',
+    qrDetectedToast: 'Đã đọc mã QR: {code}',
   },
   schedule: {
     title: 'LỊCH LỚP HỌC NHÓM & ĐẶT LỊCH PT',
@@ -1111,6 +1277,7 @@ export const viDict: TranslationDictionary = {
     title: 'CỔNG THÔNG TIN HỘI VIÊN & THẺ QR',
     subtitle: 'Thẻ hội viên QR điện tử check-in, biểu đồ tiến độ InBody/BMI, tự gia hạn VietQR và đổi mật khẩu.',
     digitalCardTitle: 'Thẻ Điện tử Cá nhân',
+    downloadQrBtn: 'Tải ảnh mã QR (PNG)',
     cardInstruction: 'Đưa mã QR này cho lễ tân tại mục Check-in để vào phòng tập',
     staffCardSubtitle: 'Thẻ định danh nội bộ dành cho tài khoản quản trị / nhân sự',
     membershipExpiry: 'Hạn thẻ tập',
@@ -1145,6 +1312,36 @@ export const viDict: TranslationDictionary = {
     roleLabel: 'Vai trò',
     emailLabel: 'Email',
     phoneLabel: 'Số điện thoại',
+  },
+  shop: {
+    title: 'CỬA HÀNG PHÒNG TẬP (PRO SHOP)',
+    subtitle: 'Đặt mua bình lắc Shaker, thực phẩm bổ sung, đồ uống, phụ kiện tập Gym và thanh toán nhanh qua VietQR.',
+    searchPlaceholder: 'Tìm bình lắc, whey, găng tay, nước uống...',
+    addToCart: 'Thêm vào giỏ',
+    inCartCount: 'Trong giỏ: {count}',
+    outOfStock: 'Hết hàng',
+    stockLeft: 'Còn {count}',
+    cartTitle: 'Giỏ hàng của bạn',
+    cartEmpty: 'Chưa có sản phẩm nào trong giỏ. Hãy chọn sản phẩm bên trái!',
+    clearCart: 'Xóa giỏ',
+    promoLabel: 'Mã giảm giá (VD: WELCOME10, GYM100K)',
+    applyPromo: 'Áp dụng',
+    noteLabel: 'Ghi chú nhận hàng',
+    notePlaceholder: 'Nhận tại quầy lễ tân tầng 1...',
+    subtotal: 'Tạm tính',
+    discount: 'Giảm giá',
+    total: 'Tổng thanh toán',
+    checkoutVietQrBtn: 'Đặt mua & Thanh toán VietQR',
+    orderCreatedToast: 'Đã tạo đơn hàng! Quét mã VietQR để hoàn tất thanh toán.',
+    myOrdersTitle: 'Lịch sử đơn hàng của tôi',
+    myOrdersEmpty: 'Bạn chưa có đơn hàng mua sắm nào.',
+    colOrderCode: 'Mã đơn',
+    colItems: 'Sản phẩm / Gói',
+    colTotal: 'Tổng tiền',
+    colStatus: 'Trạng thái',
+    colDate: 'Thời gian',
+    payQrBtn: 'Thanh toán QR',
+    defaultOrderNote: 'Hội viên đặt mua qua Cửa hàng Online (VietQR)',
   },
   enums: {
     gender: {
@@ -1206,6 +1403,7 @@ export const viDict: TranslationDictionary = {
     addressMax: 'Địa chỉ tối đa 200 ký tự.',
     heightRange: 'Chiều cao phải từ 50 cm đến 250 cm.',
     weightRange: 'Cân nặng phải từ 20 kg đến 300 kg.',
+    ageRangeMember: 'Ngày sinh không hợp lệ (độ tuổi hội viên từ 10 đến 100).',
     ageRangeTrainer: 'Huấn luyện viên phải trong độ tuổi từ 18 đến 60.',
     ageRangeStaff: 'Nhân viên phải trong độ tuổi từ 18 đến 65.',
     hourlyRateRange: 'Đơn giá PT phải từ 100,000 VND đến 5,000,000 VND.',

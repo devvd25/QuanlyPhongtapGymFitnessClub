@@ -43,7 +43,7 @@ interface AppShellProps {
 
 export function AppShell({ title, subtitle, actions, children }: AppShellProps) {
   const { t } = useLanguage();
-  const { user, isAuthenticated, isAdmin, logout } = useAuth();
+  const { user, isAuthenticated, isAdmin, isStaffOrAdmin, isTrainer, isMember, logout } = useAuth();
   const { showToast } = useToast();
   const queryClient = useQueryClient();
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -54,6 +54,7 @@ export function AppShell({ title, subtitle, actions, children }: AppShellProps) 
     queryKey: ['notifications'],
     queryFn: () => notificationsApi.getMine(15),
     staleTime: 30_000,
+    enabled: isAuthenticated,
   });
 
   const markReadMutation = useMutation({
@@ -92,41 +93,82 @@ export function AppShell({ title, subtitle, actions, children }: AppShellProps) 
   const unreadCount = notifQuery.data?.unreadCount ?? 0;
   const notifItems = notifQuery.data?.items ?? [];
 
-  const navGroups = [
+  const rawNavGroups = [
     {
       label: t.navGroups.operations,
       items: [
-        { to: '/dashboard', label: t.nav.dashboard, icon: LayoutDashboard },
-        { to: '/checkin', label: t.nav.checkin, icon: QrCode },
-        { to: '/schedule', label: t.nav.schedule, icon: Calendar },
+        ...(isStaffOrAdmin
+          ? [
+              { to: '/dashboard', label: t.nav.dashboard, icon: LayoutDashboard },
+              { to: '/checkin', label: t.nav.checkin, icon: QrCode },
+            ]
+          : []),
+        ...(isAuthenticated
+          ? [{ to: '/schedule', label: t.nav.schedule, icon: Calendar }]
+          : []),
       ],
     },
     {
       label: t.navGroups.customers,
       items: [
-        { to: '/members', label: t.nav.members, icon: Users },
-        { to: '/trainers', label: t.nav.trainers, icon: Award },
-        { to: '/staffs', label: t.nav.staffs, icon: UserCheck },
+        ...(isStaffOrAdmin ? [{ to: '/members', label: t.nav.members, icon: Users }] : []),
+        ...(isStaffOrAdmin || isTrainer
+          ? [{ to: '/trainers', label: t.nav.trainers, icon: Award }]
+          : []),
+        ...(isStaffOrAdmin ? [{ to: '/staffs', label: t.nav.staffs, icon: UserCheck }] : []),
       ],
     },
     {
       label: t.navGroups.commerce,
-      items: [
-        { to: '/products', label: t.nav.products, icon: ShoppingBag },
-        { to: '/invoices', label: t.nav.invoices, icon: Receipt },
-        { to: '/promos', label: t.nav.promos, icon: Tag },
-      ],
+      items: isStaffOrAdmin
+        ? [
+            { to: '/products', label: t.nav.products, icon: ShoppingBag },
+            { to: '/invoices', label: t.nav.invoices, icon: Receipt },
+            { to: '/promos', label: t.nav.promos, icon: Tag },
+          ]
+        : isMember
+        ? [{ to: '/shop', label: t.nav.shop, icon: ShoppingBag }]
+        : [],
     },
     {
       label: t.navGroups.system,
       items: [
-        { to: '/equipments', label: t.nav.equipments, icon: Wrench },
-        { to: '/files', label: t.nav.files, icon: FolderOpen },
+        ...(isStaffOrAdmin || isTrainer
+          ? [{ to: '/equipments', label: t.nav.equipments, icon: Wrench }]
+          : []),
+        ...(isStaffOrAdmin ? [{ to: '/files', label: t.nav.files, icon: FolderOpen }] : []),
         ...(isAuthenticated ? [{ to: '/portal', label: t.nav.portal, icon: IdCard }] : []),
         ...(isAdmin ? [{ to: '/audit-logs', label: t.nav.auditLogs, icon: Shield }] : []),
       ],
     },
   ];
+  const navGroups = rawNavGroups.filter((g) => g.items.length > 0);
+
+  const mobileNavItems = isStaffOrAdmin
+    ? [
+        { to: '/dashboard', label: t.nav.dashboard, icon: LayoutDashboard },
+        { to: '/checkin', label: t.nav.checkinShort, icon: QrCode },
+        { to: '/members', label: t.nav.members, icon: Users },
+        { to: '/invoices', label: t.nav.invoices, icon: Receipt },
+      ]
+    : isTrainer
+    ? [
+        { to: '/schedule', label: t.nav.schedule, icon: Calendar },
+        { to: '/trainers', label: t.nav.trainers, icon: Award },
+        { to: '/equipments', label: t.nav.equipments, icon: Wrench },
+        { to: '/portal', label: t.nav.portal, icon: IdCard },
+      ]
+    : isAuthenticated
+    ? [
+        { to: '/portal', label: t.nav.portal, icon: IdCard },
+        { to: '/shop', label: t.nav.shop, icon: ShoppingBag },
+        { to: '/schedule', label: t.nav.schedule, icon: Calendar },
+        { to: '/', label: t.nav.home, icon: Home },
+      ]
+    : [
+        { to: '/', label: t.nav.home, icon: Home },
+        { to: '/login', label: t.nav.login, icon: LogIn },
+      ];
 
   const handleLogout = () => {
     logout();
@@ -391,21 +433,16 @@ export function AppShell({ title, subtitle, actions, children }: AppShellProps) 
       {/* Mobile Bottom Navigation */}
       <nav
         aria-label={t.nav.menu}
-        className="no-print fixed right-0 bottom-0 left-0 z-30 grid grid-cols-5 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)]/95 backdrop-blur-md lg:hidden"
+        className="no-print fixed right-0 bottom-0 left-0 z-30 flex items-stretch justify-around border-t border-[var(--border-subtle)] bg-[var(--bg-surface)]/95 backdrop-blur-md lg:hidden"
       >
-        {[
-          { to: '/dashboard', label: t.nav.dashboard, icon: LayoutDashboard },
-          { to: '/checkin', label: t.nav.checkinShort, icon: QrCode },
-          { to: '/members', label: t.nav.members, icon: Users },
-          { to: '/invoices', label: t.nav.invoices, icon: Receipt },
-        ].map((item) => {
+        {mobileNavItems.map((item) => {
           const Icon = item.icon;
           return (
             <NavLink
               key={item.to}
               to={item.to}
               className={({ isActive }) =>
-                `flex min-h-[56px] flex-col items-center justify-center gap-1 px-1 text-[11px] font-semibold ${
+                `flex min-h-[56px] flex-1 flex-col items-center justify-center gap-1 px-1 text-[11px] font-semibold ${
                   isActive ? 'text-[var(--color-primary)]' : 'text-[var(--text-muted)]'
                 }`
               }
@@ -418,7 +455,7 @@ export function AppShell({ title, subtitle, actions, children }: AppShellProps) 
         <button
           type="button"
           onClick={() => setDrawerOpen(true)}
-          className="flex min-h-[56px] flex-col items-center justify-center gap-1 px-1 text-[11px] font-semibold text-[var(--text-muted)]"
+          className="flex min-h-[56px] flex-1 flex-col items-center justify-center gap-1 px-1 text-[11px] font-semibold text-[var(--text-muted)]"
         >
           <Menu className="h-4 w-4" aria-hidden="true" />
           <span>{t.nav.menu}</span>

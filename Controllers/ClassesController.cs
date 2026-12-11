@@ -22,6 +22,43 @@ namespace QuanlyPhongtapGymFitnessClub.Controllers
             _db = db;
         }
 
+        [AllowAnonymous]
+        [HttpGet("public")]
+        public async Task<IActionResult> GetPublicUpcoming()
+        {
+            var classes = await _db.GymClasses
+                .Include(c => c.Trainer)
+                .Include(c => c.Bookings)
+                .AsNoTracking()
+                .Where(c => c.Status == "Scheduled" && c.EndTime >= DateTime.UtcNow.AddHours(-2))
+                .OrderBy(c => c.StartTime)
+                .Take(6)
+                .ToListAsync();
+
+            var result = classes.Select(c =>
+            {
+                int enrolled = c.Bookings.Count(b => b.Status != "Cancelled");
+                return new
+                {
+                    id = c.Id,
+                    title = c.Title,
+                    category = c.Category,
+                    trainerName = c.Trainer?.FullName,
+                    roomName = c.RoomName,
+                    startTime = c.StartTime,
+                    endTime = c.EndTime,
+                    maxCapacity = c.MaxCapacity,
+                    enrolledCount = enrolled,
+                    availableSlots = Math.Max(0, c.MaxCapacity - enrolled),
+                    description = c.Description,
+                    status = c.Status
+                };
+            });
+
+            return Ok(result);
+        }
+
+        [Authorize]
         [HttpGet]
         public async Task<IActionResult> GetAll([FromQuery] string? category, [FromQuery] bool? upcomingOnly)
         {
@@ -73,6 +110,7 @@ namespace QuanlyPhongtapGymFitnessClub.Controllers
             return Ok(result);
         }
 
+        [Authorize(Roles = "Admin,Staff,Trainer")]
         [HttpPost]
         public async Task<IActionResult> Create([FromBody] GymClassCreateDto dto)
         {
@@ -99,6 +137,7 @@ namespace QuanlyPhongtapGymFitnessClub.Controllers
             return Ok(new { id = gymClass.Id, message = $"Đã tạo lớp học '{gymClass.Title}' thành công." });
         }
 
+        [Authorize]
         [HttpPost("{id:int}/book")]
         public async Task<IActionResult> Book(int id, [FromBody] ClassBookRequestDto? dto)
         {
@@ -112,11 +151,18 @@ namespace QuanlyPhongtapGymFitnessClub.Controllers
             if (gymClass.Status != "Scheduled")
                 return BadRequest(new { message = "Lớp học này không còn mở đăng ký." });
 
+            var callerRole = User.FindFirstValue(ClaimTypes.Role) ?? User.FindFirstValue("role") ?? string.Empty;
+            var sub = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
             int? targetUserId = dto?.UserId;
-            if (!targetUserId.HasValue)
+            if (callerRole == "Member")
             {
-                var sub = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
-                if (int.TryParse(sub, out int parsed) && parsed > 0) targetUserId = parsed;
+                if (!int.TryParse(sub, out int selfId) || selfId <= 0)
+                    return Forbid();
+                targetUserId = selfId;
+            }
+            else if (!targetUserId.HasValue && int.TryParse(sub, out int parsed) && parsed > 0)
+            {
+                targetUserId = parsed;
             }
 
             if (!targetUserId.HasValue)
@@ -147,14 +193,22 @@ namespace QuanlyPhongtapGymFitnessClub.Controllers
             return Ok(new { id = booking.Id, message = $"Đặt chỗ lớp '{gymClass.Title}' thành công cho {user.FullName}!" });
         }
 
+        [Authorize]
         [HttpDelete("{id:int}/book")]
         public async Task<IActionResult> CancelBooking(int id, [FromQuery] int? userId)
         {
+            var callerRole = User.FindFirstValue(ClaimTypes.Role) ?? User.FindFirstValue("role") ?? string.Empty;
+            var sub = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
             int? targetUserId = userId;
-            if (!targetUserId.HasValue)
+            if (callerRole == "Member")
             {
-                var sub = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
-                if (int.TryParse(sub, out int parsed) && parsed > 0) targetUserId = parsed;
+                if (!int.TryParse(sub, out int selfId) || selfId <= 0)
+                    return Forbid();
+                targetUserId = selfId;
+            }
+            else if (!targetUserId.HasValue && int.TryParse(sub, out int parsed) && parsed > 0)
+            {
+                targetUserId = parsed;
             }
 
             if (!targetUserId.HasValue)
@@ -172,6 +226,7 @@ namespace QuanlyPhongtapGymFitnessClub.Controllers
             return Ok(new { message = "Đã hủy đặt chỗ lớp học." });
         }
 
+        [Authorize(Roles = "Admin,Staff,Trainer")]
         [HttpPatch("{id:int}/bookings/{bookingId:int}/attendance")]
         public async Task<IActionResult> MarkAttendance(int id, int bookingId, [FromBody] ClassAttendanceDto dto)
         {

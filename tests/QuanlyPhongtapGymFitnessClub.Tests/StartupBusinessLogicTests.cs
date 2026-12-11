@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -8,6 +9,8 @@ using QuanlyPhongtapGymFitnessClub.DTOs;
 using QuanlyPhongtapGymFitnessClub.Models;
 using QuanlyPhongtapGymFitnessClub.Repositories;
 using QuanlyPhongtapGymFitnessClub.Services;
+using System.Reflection;
+using System.Security.Claims;
 using Xunit;
 
 namespace QuanlyPhongtapGymFitnessClub.Tests;
@@ -336,5 +339,165 @@ public class StartupBusinessLogicTests
 
         var badPromo = await service.RenewMembershipAsync(user.Id, new RenewMembershipDto { PackageCode = "VIP", PromoCode = "INVALID_CODE", CreateInvoice = true });
         Assert.False(badPromo.IsSuccess);
+    }
+
+    private static AuthorizeAttribute? GetEffectiveAuthorize(Type controllerType, string methodName)
+    {
+        var method = controllerType.GetMethod(methodName);
+        Assert.NotNull(method);
+        return method!.GetCustomAttribute<AuthorizeAttribute>()
+            ?? controllerType.GetCustomAttribute<AuthorizeAttribute>();
+    }
+
+    [Fact]
+    public void Rbac_AdminAndStaffEndpoints_RequireAuthorizationWithRoles()
+    {
+        var checks = new (Type Controller, string Method, string ExpectedRole)[]
+        {
+            (typeof(AnalyticsController), nameof(AnalyticsController.GetOverview), "Admin"),
+            (typeof(UsersController), nameof(UsersController.GetAll), "Admin"),
+            (typeof(InvoicesController), nameof(InvoicesController.GetAll), "Admin"),
+            (typeof(CheckInsController), nameof(CheckInsController.Scan), "Admin"),
+            (typeof(StaffsController), nameof(StaffsController.GetAll), "Admin"),
+            (typeof(EquipmentsController), nameof(EquipmentsController.Create), "Admin"),
+            (typeof(PromoCodesController), nameof(PromoCodesController.Create), "Admin"),
+            (typeof(FilesController), nameof(FilesController.GetAll), "Admin"),
+        };
+
+        foreach (var (controller, method, expectedRole) in checks)
+        {
+            var auth = GetEffectiveAuthorize(controller, method);
+            Assert.True(auth != null, $"{controller.Name}.{method} must have [Authorize].");
+            Assert.True(
+                !string.IsNullOrWhiteSpace(auth!.Roles) && auth.Roles.Contains(expectedRole),
+                $"{controller.Name}.{method} must restrict Roles containing '{expectedRole}', got '{auth.Roles}'.");
+            Assert.False(auth.Roles!.Contains("Member"), $"{controller.Name}.{method} must NOT allow Member role.");
+        }
+    }
+
+    [Fact]
+    public async Task Invoices_MemberCanSelfOrderPendingProductSale_ButCannotOrderForOtherUserOrSelfMarkPaid()
+    {
+        await using var db = CreateInMemoryDb(nameof(Invoices_MemberCanSelfOrderPendingProductSale_ButCannotOrderForOtherUserOrSelfMarkPaid));
+        var product = new Product { Name = "Bình lắc Shaker", Price = 120000, StockQuantity = 50, Category = "Accessory" };
+        var pkg = new MembershipPackage { Code = "Basic", Name = "Basic", Price = 350000, DurationMonths = 1, IsActive = true };
+        var member = new User { Id = 5, Username = "mem5", FullName = "Mem 5", Email = "m5@gym.com", Phone = "0905" };
+        var other = new User { Id = 99, Username = "mem99", FullName = "Mem 99", Email = "m99@gym.com", Phone = "0999" };
+        db.Products.Add(product);
+        db.MembershipPackages.Add(pkg);
+        db.Users.AddRange(member, other);
+        await db.SaveChangesAsync();
+
+        var claims = new[]
+        {
+            new Claim(ClaimTypes.NameIdentifier, "5"),
+            new Claim("sub", "5"),
+            new Claim("name", "mem5"),
+            new Claim(ClaimTypes.Role, "Member"),
+        };
+        var httpContext = new DefaultHttpContext { User = new ClaimsPrincipal(new ClaimsIdentity(claims, "Test")) };
+        var controller = new InvoicesController(db, new AuditService(db))
+        {
+            ControllerContext = new ControllerContext { HttpContext = httpContext }
+        };
+
+        // Member ordering for themselves trying to forge Status="Paid" -> allowed, but forced to Pending!
+        var selfOrder = await controller.Create(new InvoiceCreateDto
+        {
+            InvoiceType = "ProductSale",
+            UserId = 5,
+            PaymentMethod = "Transfer",
+            Status = "Paid",
+            Items = new List<InvoiceItemCreateDto> { new() { ProductId = product.Id, Quantity = 2 } }
+        });
+        var created = Assert.IsType<CreatedAtActionResult>(selfOrder.Result);
+        var dto = Assert.IsType<InvoiceResponseDto>(created.Value);
+        Assert.Equal("Pending", dto.Status);
+        Assert.Equal(48, db.Products.First(p => p.Id == product.Id).StockQuantity);
+
+        // Member trying to create an invoice for another user -> Forbidden (IDOR blocked)
+        var idorAttempt = await controller.Create(new InvoiceCreateDto
+        {
+            InvoiceType = "Renewal",
+            UserId = 99,
+            MembershipPackageId = pkg.Id,
+            PaymentMethod = "Transfer",
+            Status = "Pending",
+            Items = new List<InvoiceItemCreateDto>()
+        });
+        Assert.IsType<ForbidResult>(idorAttempt.Result);
+    }
+
+    [Fact]
+    public async Task UserService_Register_RejectsTrimmedDuplicateAndCrossRoleUsernames()
+    {
+        await using var db = CreateInMemoryDb(nameof(UserService_Register_RejectsTrimmedDuplicateAndCrossRoleUsernames));
+        db.Users.Add(new User
+        {
+            Username = "minhkhoi",
+            Email = "minhkhoi@gym.com",
+            FullName = "Nguyễn Minh Khôi",
+            Phone = "0905000011"
+        });
+        db.Staffs.Add(new Staff
+        {
+            Username = "nv_tuan",
+            Email = "tuan@gym.com",
+            FullName = "Lê Quốc Tuấn",
+            Phone = "0905000012",
+            Department = "Reception",
+            WorkShift = "Morning"
+        });
+        db.Trainers.Add(new Trainer
+        {
+            Username = "hlv_tuan",
+            Email = "hlv@gym.com",
+            FullName = "Phan Tuấn Anh",
+            Phone = "0905000013",
+            Specialty = "Gym"
+        });
+        await db.SaveChangesAsync();
+
+        var service = new UserService(new UserRepository(db), db);
+
+        var paddedDup = await service.RegisterAsync(new UserRegisterDto
+        {
+            Username = " minhkhoi ",
+            Email = "new1@gym.com",
+            Password = "Password123",
+            FullName = "Test Padded",
+            Phone = "0905111111"
+        });
+        Assert.False(paddedDup.IsSuccess);
+
+        var staffCollision = await service.RegisterAsync(new UserRegisterDto
+        {
+            Username = "NV_TUAN",
+            Email = "new2@gym.com",
+            Password = "Password123",
+            FullName = "Test Staff Collision",
+            Phone = "0905222222"
+        });
+        Assert.False(staffCollision.IsSuccess);
+
+        var trainerCollision = await service.RegisterAsync(new UserRegisterDto
+        {
+            Username = "hlv_tuan",
+            Email = "new3@gym.com",
+            Password = "Password123",
+            FullName = "Test Trainer Collision",
+            Phone = "0905333333"
+        });
+        Assert.False(trainerCollision.IsSuccess);
+
+        var adminCollision = await service.RegisterAsync(new UserRegisterDto
+        {
+            Username = "admin",
+            Email = "new4@gym.com",
+            Password = "Password123",
+            FullName = "Test Admin Collision",
+            Phone = "0905444444"
+        });
+        Assert.False(adminCollision.IsSuccess);
     }
 }

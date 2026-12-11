@@ -76,21 +76,32 @@ export function formatFileSize(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
 }
 
+function parseApiDate(iso: string): Date {
+  const trimmed = iso.trim();
+  // SQL Server datetime2 serialized without timezone suffix represents UTC — append 'Z'
+  if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/.test(trimmed)) {
+    return new Date(`${trimmed}Z`);
+  }
+  return new Date(trimmed);
+}
+
 export function formatDateTime(iso: string | null | undefined, lang: LanguageCode = 'vi'): string {
   if (!iso) return '—';
-  const date = new Date(iso);
+  const date = parseApiDate(iso);
   if (Number.isNaN(date.getTime())) return '—';
   return new Intl.DateTimeFormat(lang === 'en' ? 'en-US' : 'vi-VN', {
     dateStyle: 'medium',
     timeStyle: 'short',
+    timeZone: 'Asia/Ho_Chi_Minh',
   }).format(date);
 }
 
 export function formatDate(iso: string | null | undefined, lang: LanguageCode = 'vi'): string {
   if (!iso) return '—';
-  const date = new Date(iso);
+  const date = parseApiDate(iso);
   if (Number.isNaN(date.getTime())) return '—';
   return new Intl.DateTimeFormat(lang === 'en' ? 'en-US' : 'vi-VN', {
     dateStyle: 'medium',
+    timeZone: 'Asia/Ho_Chi_Minh',
   }).format(date);
 }

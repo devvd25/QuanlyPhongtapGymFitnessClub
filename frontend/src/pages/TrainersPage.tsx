@@ -32,7 +32,7 @@ import { useToast } from '../components/ui/ToastProvider';
 
 export function TrainersPage() {
   const { t, lang } = useLanguage();
-  const { isAdmin } = useAuth();
+  const { isAdmin, isStaffOrAdmin } = useAuth();
   const { showToast } = useToast();
   const queryClient = useQueryClient();
 
@@ -73,9 +73,11 @@ export function TrainersPage() {
       title={t.trainers.title}
       subtitle={t.trainers.subtitle}
       actions={
-        <Button icon={<Plus className="h-4 w-4" />} onClick={() => setCreateOpen(true)}>
-          {t.trainers.addTrainer}
-        </Button>
+        isStaffOrAdmin ? (
+          <Button icon={<Plus className="h-4 w-4" />} onClick={() => setCreateOpen(true)}>
+            {t.trainers.addTrainer}
+          </Button>
+        ) : undefined
       }
     >
       <BlockCard className="space-y-4">
@@ -211,26 +213,28 @@ export function TrainersPage() {
                   >
                     {t.nav.members} ({tr.currentMembersCount})
                   </Button>
-                  <div className="flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => setEditing(tr)}
-                      aria-label={`${t.common.edit} ${tr.fullName}`}
-                      className="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:border-[var(--color-secondary)] hover:text-white"
-                    >
-                      <Pencil className="h-4 w-4" aria-hidden="true" />
-                    </button>
-                    <button
-                      type="button"
-                      disabled={!isAdmin}
-                      title={!isAdmin ? t.auth.adminRequiredNotice : t.common.delete}
-                      onClick={() => setDeleting(tr)}
-                      aria-label={`${t.common.delete} ${tr.fullName}`}
-                      className="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-[var(--border-subtle)] text-red-300 hover:border-red-500 hover:bg-red-950/50 disabled:opacity-40"
-                    >
-                      <Trash2 className="h-4 w-4" aria-hidden="true" />
-                    </button>
-                  </div>
+                  {isStaffOrAdmin ? (
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setEditing(tr)}
+                        aria-label={`${t.common.edit} ${tr.fullName}`}
+                        className="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:border-[var(--color-secondary)] hover:text-white"
+                      >
+                        <Pencil className="h-4 w-4" aria-hidden="true" />
+                      </button>
+                      <button
+                        type="button"
+                        disabled={!isAdmin}
+                        title={!isAdmin ? t.auth.adminRequiredNotice : t.common.delete}
+                        onClick={() => setDeleting(tr)}
+                        aria-label={`${t.common.delete} ${tr.fullName}`}
+                        className="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-[var(--border-subtle)] text-red-300 hover:border-red-500 hover:bg-red-950/50 disabled:opacity-40"
+                      >
+                        <Trash2 className="h-4 w-4" aria-hidden="true" />
+                      </button>
+                    </div>
+                  ) : null}
                 </div>
               </BlockCard>
             );
@@ -496,6 +500,7 @@ function TrainerMembersModal({
   onAssigned: () => void;
 }) {
   const { t } = useLanguage();
+  const { isStaffOrAdmin } = useAuth();
   const { showToast } = useToast();
   const [selectedMemberId, setSelectedMemberId] = useState<string>('');
 
@@ -507,6 +512,7 @@ function TrainerMembersModal({
   const allUsersQuery = useQuery({
     queryKey: ['users', { pageNumber: 1, pageSize: 50 }],
     queryFn: () => usersApi.getAll({ pageNumber: 1, pageSize: 50 }),
+    enabled: isStaffOrAdmin,
   });
 
   const assignMutation = useMutation({
@@ -548,38 +554,40 @@ function TrainerMembersModal({
       title={`${t.trainers.assignedMembersTitle} — ${trainer.fullName}`}
     >
       <div className="space-y-6">
-        <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4">
-          <h3 className="mb-3 font-display text-lg font-bold uppercase text-white">
-            {t.trainers.assignMemberTitle}
-          </h3>
-          {isFull ? (
-            <p className="text-sm font-medium text-amber-300">{t.trainers.capacityFull}</p>
-          ) : (
-            <div className="flex flex-wrap gap-2">
-              <select
-                value={selectedMemberId}
-                onChange={(e) => setSelectedMemberId(e.target.value)}
-                aria-label={t.trainers.selectMember}
-                className={`${inputBaseClass} flex-1`}
-              >
-                <option value="">-- {t.trainers.selectMember} --</option>
-                {candidateUsers.map((u) => (
-                  <option key={u.id} value={u.id}>
-                    #{u.id} · {u.fullName} (@{u.username})
-                  </option>
-                ))}
-              </select>
-              <Button
-                disabled={!selectedMemberId}
-                loading={assignMutation.isPending}
-                icon={<UserPlus className="h-4 w-4" />}
-                onClick={() => assignMutation.mutate(Number(selectedMemberId))}
-              >
-                {t.trainers.assignButton}
-              </Button>
-            </div>
-          )}
-        </div>
+        {isStaffOrAdmin ? (
+          <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4">
+            <h3 className="mb-3 font-display text-lg font-bold uppercase text-white">
+              {t.trainers.assignMemberTitle}
+            </h3>
+            {isFull ? (
+              <p className="text-sm font-medium text-amber-300">{t.trainers.capacityFull}</p>
+            ) : (
+              <div className="flex flex-wrap gap-2">
+                <select
+                  value={selectedMemberId}
+                  onChange={(e) => setSelectedMemberId(e.target.value)}
+                  aria-label={t.trainers.selectMember}
+                  className={`${inputBaseClass} flex-1`}
+                >
+                  <option value="">-- {t.trainers.selectMember} --</option>
+                  {candidateUsers.map((u) => (
+                    <option key={u.id} value={u.id}>
+                      #{u.id} · {u.fullName} (@{u.username})
+                    </option>
+                  ))}
+                </select>
+                <Button
+                  disabled={!selectedMemberId}
+                  loading={assignMutation.isPending}
+                  icon={<UserPlus className="h-4 w-4" />}
+                  onClick={() => assignMutation.mutate(Number(selectedMemberId))}
+                >
+                  {t.trainers.assignButton}
+                </Button>
+              </div>
+            )}
+          </div>
+        ) : null}
 
         {membersQuery.isLoading ? (
           <SkeletonBlock className="h-24" />
@@ -597,15 +605,17 @@ function TrainerMembersModal({
                 </div>
                 <div className="flex items-center gap-2">
                   <Badge tone="primary">{m.membershipPackage}</Badge>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    loading={unassignMutation.isPending}
-                    icon={<UserMinus className="h-3.5 w-3.5" />}
-                    onClick={() => unassignMutation.mutate(m.id)}
-                  >
-                    {t.trainers.unassignButton}
-                  </Button>
+                  {isStaffOrAdmin ? (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      loading={unassignMutation.isPending}
+                      icon={<UserMinus className="h-3.5 w-3.5" />}
+                      onClick={() => unassignMutation.mutate(m.id)}
+                    >
+                      {t.trainers.unassignButton}
+                    </Button>
+                  ) : null}
                 </div>
               </div>
             ))}

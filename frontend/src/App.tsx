@@ -47,6 +47,13 @@ const AuditLogsPage = lazy(() =>
 const MemberPortalPage = lazy(() =>
   import('./pages/MemberPortalPage').then((m) => ({ default: m.MemberPortalPage }))
 );
+const MemberShopPage = lazy(() =>
+  import('./pages/MemberShopPage').then((m) => ({ default: m.MemberShopPage }))
+);
+
+const STAFF_ROLES = ['Admin', 'Staff'];
+const OPERATIONS_ROLES = ['Admin', 'Staff', 'Trainer'];
+const ALL_AUTHENTICATED_ROLES = ['Admin', 'Staff', 'Trainer', 'Member'];
 
 function RouteLoadingFallback() {
   return (
@@ -72,33 +79,127 @@ export function App() {
             <Route path="/" element={<LandingPage />} />
             <Route path="/login" element={<LoginPage />} />
             <Route path="/register" element={<RegisterPage />} />
-            <Route path="/dashboard" element={<DashboardPage />} />
-            <Route path="/checkin" element={<CheckInPage />} />
-            <Route path="/schedule" element={<SchedulePage />} />
-            <Route path="/members" element={<MembersPage />} />
-            <Route path="/trainers" element={<TrainersPage />} />
-            <Route path="/staffs" element={<StaffsPage />} />
-            <Route path="/products" element={<ProductsPage />} />
-            <Route path="/invoices" element={<InvoicesPage />} />
-            <Route path="/promos" element={<PromosPage />} />
-            <Route path="/equipments" element={<EquipmentsPage />} />
-            <Route path="/files" element={<FilesPage />} />
+
+            {/* Admin & Staff Operations Routes */}
+            <Route
+              path="/dashboard"
+              element={
+                <ProtectedRoute allowedRoles={STAFF_ROLES}>
+                  <DashboardPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/checkin"
+              element={
+                <ProtectedRoute allowedRoles={STAFF_ROLES}>
+                  <CheckInPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/members"
+              element={
+                <ProtectedRoute allowedRoles={STAFF_ROLES}>
+                  <MembersPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/staffs"
+              element={
+                <ProtectedRoute allowedRoles={STAFF_ROLES}>
+                  <StaffsPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/products"
+              element={
+                <ProtectedRoute allowedRoles={STAFF_ROLES}>
+                  <ProductsPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/invoices"
+              element={
+                <ProtectedRoute allowedRoles={STAFF_ROLES}>
+                  <InvoicesPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/promos"
+              element={
+                <ProtectedRoute allowedRoles={STAFF_ROLES}>
+                  <PromosPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/files"
+              element={
+                <ProtectedRoute allowedRoles={STAFF_ROLES}>
+                  <FilesPage />
+                </ProtectedRoute>
+              }
+            />
+
+            {/* Admin, Staff & Trainer Routes */}
+            <Route
+              path="/trainers"
+              element={
+                <ProtectedRoute allowedRoles={OPERATIONS_ROLES}>
+                  <TrainersPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/equipments"
+              element={
+                <ProtectedRoute allowedRoles={OPERATIONS_ROLES}>
+                  <EquipmentsPage />
+                </ProtectedRoute>
+              }
+            />
+
+            {/* All Authenticated Roles (Member gets member-scoped UI) */}
+            <Route
+              path="/schedule"
+              element={
+                <ProtectedRoute allowedRoles={ALL_AUTHENTICATED_ROLES}>
+                  <SchedulePage />
+                </ProtectedRoute>
+              }
+            />
             <Route
               path="/portal"
               element={
-                <ProtectedRoute title="Member Portal">
+                <ProtectedRoute allowedRoles={ALL_AUTHENTICATED_ROLES}>
                   <MemberPortalPage />
                 </ProtectedRoute>
               }
             />
             <Route
+              path="/shop"
+              element={
+                <ProtectedRoute allowedRoles={['Member']}>
+                  <MemberShopPage />
+                </ProtectedRoute>
+              }
+            />
+
+            {/* Admin-Only Route */}
+            <Route
               path="/audit-logs"
               element={
-                <ProtectedRoute allowedRoles={['Admin']} title="Audit Logs">
+                <ProtectedRoute allowedRoles={['Admin']}>
                   <AuditLogsPage />
                 </ProtectedRoute>
               }
             />
+
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </Suspense>

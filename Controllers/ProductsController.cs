@@ -58,6 +58,7 @@ namespace QuanlyPhongtapGymFitnessClub.Controllers
         }
 
         // CREATE (POST) - api/products
+        [Authorize(Roles = "Admin,Staff")]
         [HttpPost]
         public ActionResult<Product> Create([FromBody] ProductCreateDto dto)
         {
@@ -80,6 +81,7 @@ namespace QuanlyPhongtapGymFitnessClub.Controllers
         }
 
         // UPDATE (PUT) - api/products/{id}
+        [Authorize(Roles = "Admin,Staff")]
         [HttpPut("{id:int}")]
         public IActionResult Update(int id, [FromBody] ProductUpdateDto dto)
         {
@@ -103,6 +105,7 @@ namespace QuanlyPhongtapGymFitnessClub.Controllers
         }
 
         // UPDATE STOCK (PATCH) - api/products/{id}/stock?quantity=10
+        [Authorize(Roles = "Admin,Staff")]
         [HttpPatch("{id:int}/stock")]
         public IActionResult UpdateStock(int id, [FromQuery] int quantity)
         {

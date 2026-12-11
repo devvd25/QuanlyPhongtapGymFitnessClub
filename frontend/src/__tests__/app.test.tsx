@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { LanguageProvider } from '../i18n/LanguageContext';
 import { AuthProvider } from '../context/AuthContext';
+import { AUTH_TOKEN_STORAGE_KEY } from '../api/http';
 import { App } from '../App';
 
 function renderAt(path: string) {
@@ -45,5 +46,37 @@ describe('App UI & Bilingual switching', () => {
 
     const alerts = await screen.findAllByRole('alert');
     expect(alerts.length).toBeGreaterThan(0);
+  });
+
+  it('blocks unauthenticated visitors from accessing /dashboard', async () => {
+    renderAt('/dashboard');
+
+    expect(await screen.findByText(/Yêu cầu đăng nhập/i)).toBeInTheDocument();
+  });
+
+  it('blocks Member role from /dashboard and hides admin sidebar navigation', async () => {
+    const header = btoa(JSON.stringify({ alg: 'HS256', typ: 'JWT' }));
+    const payload = btoa(
+      JSON.stringify({
+        sub: '7',
+        name: 'nguyenvana',
+        role: 'Member',
+        exp: Math.floor(Date.now() / 1000) + 3600,
+      })
+    );
+    localStorage.setItem(AUTH_TOKEN_STORAGE_KEY, `${header}.${payload}.sig`);
+
+    renderAt('/dashboard');
+
+    expect(await screen.findByText(/Không đủ quyền truy cập/i)).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Hóa đơn POS/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Nhân viên/i })).not.toBeInTheDocument();
+    expect(screen.getAllByRole('link', { name: /Thẻ QR & Portal/i }).length).toBeGreaterThan(0);
+  });
+
+  it('syncs lowercase ?package=vip query param to VIP option on RegisterPage', async () => {
+    renderAt('/register?package=vip');
+    const select = screen.getByLabelText(/Gói tập/i) as HTMLSelectElement;
+    expect(select.value).toBe('VIP');
   });
 });

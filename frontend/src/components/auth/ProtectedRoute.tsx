@@ -41,6 +41,15 @@ export function ProtectedRoute({ children, allowedRoles, title }: ProtectedRoute
   }
 
   if (allowedRoles && allowedRoles.length > 0 && !allowedRoles.includes(user.role)) {
+    const fallbackRoute =
+      user.role === 'Member' ? '/portal' : user.role === 'Trainer' ? '/schedule' : '/dashboard';
+    const fallbackLabel =
+      user.role === 'Member'
+        ? t.nav.portal
+        : user.role === 'Trainer'
+        ? t.nav.schedule
+        : t.protected.backToDashboard;
+
     return (
       <AppShell title={resolvedTitle}>
         <BlockCard accent="danger" className="mx-auto max-w-lg space-y-4 p-8 text-center">
@@ -53,10 +62,10 @@ export function ProtectedRoute({ children, allowedRoles, title }: ProtectedRoute
             <strong className="text-white">{user.role}</strong>.
           </p>
           <Link
-            to="/dashboard"
+            to={fallbackRoute}
             className="inline-flex min-h-[44px] items-center rounded-lg border border-[var(--border-strong)] px-5 py-2.5 text-sm font-semibold text-white hover:border-[var(--color-primary)]"
           >
-            {t.protected.backToDashboard}
+            {fallbackLabel}
           </Link>
         </BlockCard>
       </AppShell>

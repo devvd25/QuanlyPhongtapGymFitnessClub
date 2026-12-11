@@ -40,6 +40,7 @@ namespace QuanlyPhongtapGymFitnessClub.Controllers
         }
 
         // POST api/trainers
+        [Authorize(Roles = "Admin,Staff")]
         [HttpPost]
         public ActionResult<TrainerResponseDto> Create([FromBody] TrainerCreateDto dto)
         {
@@ -51,6 +52,7 @@ namespace QuanlyPhongtapGymFitnessClub.Controllers
         }
 
         // PUT api/trainers/{id}
+        [Authorize(Roles = "Admin,Staff")]
         [HttpPut("{id:int}")]
         public IActionResult Update(int id, [FromBody] TrainerUpdateDto dto)
         {
@@ -78,6 +80,7 @@ namespace QuanlyPhongtapGymFitnessClub.Controllers
         }
 
         // GET api/trainers/{id}/members
+        [Authorize(Roles = "Admin,Staff,Trainer")]
         [HttpGet("{id:int}/members")]
         public ActionResult<List<UserResponseDto>> GetAssignedMembers(int id)
         {
@@ -89,6 +92,7 @@ namespace QuanlyPhongtapGymFitnessClub.Controllers
         }
 
         // POST api/trainers/{id}/members/{memberId}
+        [Authorize(Roles = "Admin,Staff")]
         [HttpPost("{id:int}/members/{memberId:int}")]
         public IActionResult AssignMember(int id, int memberId)
         {
@@ -104,6 +108,7 @@ namespace QuanlyPhongtapGymFitnessClub.Controllers
         }
 
         // DELETE api/trainers/{id}/members/{memberId}
+        [Authorize(Roles = "Admin,Staff")]
         [HttpDelete("{id:int}/members/{memberId:int}")]
         public IActionResult UnassignMember(int id, int memberId)
         {

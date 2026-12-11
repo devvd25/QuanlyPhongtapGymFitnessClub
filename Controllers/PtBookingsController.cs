@@ -1,8 +1,10 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using QuanlyPhongtapGymFitnessClub.Data;
 using QuanlyPhongtapGymFitnessClub.DTOs;
 using QuanlyPhongtapGymFitnessClub.Models;
+using System.Security.Claims;
 
 namespace QuanlyPhongtapGymFitnessClub.Controllers
 {
@@ -11,6 +13,7 @@ namespace QuanlyPhongtapGymFitnessClub.Controllers
     /// </summary>
     [ApiController]
     [Route("api/[controller]")]
+    [Authorize]
     public class PtBookingsController : ControllerBase
     {
         private readonly AppDbContext _db;
@@ -28,6 +31,14 @@ namespace QuanlyPhongtapGymFitnessClub.Controllers
                 .Include(p => p.User)
                 .AsNoTracking()
                 .AsQueryable();
+
+            var callerRole = User?.FindFirstValue(ClaimTypes.Role) ?? User?.FindFirstValue("role") ?? string.Empty;
+            var sub = User?.FindFirstValue(ClaimTypes.NameIdentifier) ?? User?.FindFirstValue("sub") ?? string.Empty;
+            if (callerRole == "Member")
+            {
+                if (!int.TryParse(sub, out int selfId)) return Forbid();
+                userId = selfId;
+            }
 
             if (trainerId.HasValue) query = query.Where(p => p.TrainerId == trainerId.Value);
             if (userId.HasValue)    query = query.Where(p => p.UserId == userId.Value);
@@ -59,6 +70,11 @@ namespace QuanlyPhongtapGymFitnessClub.Controllers
         [HttpPost]
         public async Task<IActionResult> Create([FromBody] PtBookingCreateDto dto)
         {
+            var callerRole = User?.FindFirstValue(ClaimTypes.Role) ?? User?.FindFirstValue("role") ?? string.Empty;
+            var sub = User?.FindFirstValue(ClaimTypes.NameIdentifier) ?? User?.FindFirstValue("sub") ?? string.Empty;
+            if (callerRole == "Member" && (!int.TryParse(sub, out int selfId) || selfId != dto.UserId))
+                return Forbid();
+
             if (dto.EndTime <= dto.StartTime)
                 return BadRequest(new { message = "Thời gian kết thúc buổi tập phải sau thời gian bắt đầu." });
 
@@ -110,6 +126,7 @@ namespace QuanlyPhongtapGymFitnessClub.Controllers
             return Ok(new { id = booking.Id, message = $"Đã đặt lịch tập 1-1 với HLV {trainer.FullName} thành công!" });
         }
 
+        [Authorize(Roles = "Admin,Staff,Trainer")]
         [HttpPost("{id:int}/complete")]
         public async Task<IActionResult> Complete(int id, [FromBody] PtBookingCompleteDto? dto)
         {
@@ -149,6 +166,11 @@ namespace QuanlyPhongtapGymFitnessClub.Controllers
             var booking = await _db.PtBookings.FirstOrDefaultAsync(p => p.Id == id);
             if (booking == null)
                 return NotFound(new { message = $"Không tìm thấy lịch hẹn PT Id = {id}." });
+
+            var callerRole = User?.FindFirstValue(ClaimTypes.Role) ?? User?.FindFirstValue("role") ?? string.Empty;
+            var sub = User?.FindFirstValue(ClaimTypes.NameIdentifier) ?? User?.FindFirstValue("sub") ?? string.Empty;
+            if (callerRole == "Member" && (!int.TryParse(sub, out int selfId) || selfId != booking.UserId))
+                return Forbid();
 
             if (booking.Status != "Scheduled")
                 return BadRequest(new { message = "Chỉ có thể hủy lịch hẹn đang ở trạng thái Scheduled." });

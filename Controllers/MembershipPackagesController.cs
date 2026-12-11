@@ -73,6 +73,7 @@ namespace QuanlyPhongtapGymFitnessClub.Controllers
         }
 
         // POST api/membershippackages
+        [Authorize(Roles = "Admin")]
         [HttpPost]
         public ActionResult<MembershipPackageResponseDto> Create([FromBody] MembershipPackageCreateDto dto)
         {
@@ -111,6 +112,7 @@ namespace QuanlyPhongtapGymFitnessClub.Controllers
         }
 
         // PUT api/membershippackages/{id}
+        [Authorize(Roles = "Admin")]
         [HttpPut("{id:int}")]
         public IActionResult Update(int id, [FromBody] MembershipPackageUpdateDto dto)
         {

@@ -21,6 +21,7 @@ namespace QuanlyPhongtapGymFitnessClub.Controllers
             _db = db;
         }
 
+        [Authorize(Roles = "Admin,Staff")]
         [HttpGet]
         public async Task<IActionResult> GetAll([FromQuery] bool? activeOnly)
         {
@@ -34,6 +35,7 @@ namespace QuanlyPhongtapGymFitnessClub.Controllers
             return Ok(await query.OrderByDescending(p => p.CreatedAt).ToListAsync());
         }
 
+        [Authorize]
         [HttpPost("validate")]
         public async Task<IActionResult> Validate([FromBody] PromoValidateRequestDto dto)
         {
@@ -72,6 +74,7 @@ namespace QuanlyPhongtapGymFitnessClub.Controllers
             });
         }
 
+        [Authorize(Roles = "Admin,Staff")]
         [HttpPost]
         public async Task<IActionResult> Create([FromBody] PromoCodeCreateDto dto)
         {
@@ -103,6 +106,7 @@ namespace QuanlyPhongtapGymFitnessClub.Controllers
             return Ok(promo);
         }
 
+        [Authorize(Roles = "Admin,Staff")]
         [HttpPatch("{id:int}/toggle")]
         public async Task<IActionResult> ToggleActive(int id)
         {

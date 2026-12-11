@@ -31,6 +31,23 @@ export const checkInsApi = {
 };
 
 export const classesApi = {
+  getPublic: () =>
+    apiRequest<
+      Array<{
+        id: number;
+        title: string;
+        category: string;
+        trainerName?: string | null;
+        roomName: string;
+        startTime: string;
+        endTime: string;
+        maxCapacity: number;
+        enrolledCount: number;
+        availableSlots: number;
+        description?: string | null;
+        status: string;
+      }>
+    >('/api/Classes/public'),
   getAll: (params?: { category?: string; upcomingOnly?: boolean }) =>
     apiRequest<GymClassDto[]>('/api/Classes', { query: params }),
   create: (payload: {
@@ -206,4 +223,11 @@ export const auditLogsApi = {
 
 export const analyticsApi = {
   getOverview: () => apiRequest<AnalyticsOverviewDto>('/api/Analytics/overview'),
+  getPublicPulse: () =>
+    apiRequest<{
+      membersCount: number;
+      trainersCount: number;
+      productsCount: number;
+      invoicesCount: number;
+    }>('/api/Analytics/public-pulse'),
 };

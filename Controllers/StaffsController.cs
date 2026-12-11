@@ -10,6 +10,7 @@ namespace QuanlyPhongtapGymFitnessClub.Controllers
     /// </summary>
     [ApiController]
     [Route("api/[controller]")]
+    [Authorize(Roles = "Admin,Staff")]
     public class StaffsController : ControllerBase
     {
         private readonly IStaffService _staffService;

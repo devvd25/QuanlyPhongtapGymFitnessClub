@@ -8,3 +8,5 @@ Logs/*.txt
 frontend/node_modules/
 frontend/dist/
 frontend/.env.local
+.env
+*.tsbuildinfo

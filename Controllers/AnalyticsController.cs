@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using QuanlyPhongtapGymFitnessClub.Data;
@@ -18,6 +19,25 @@ namespace QuanlyPhongtapGymFitnessClub.Controllers
             _db = db;
         }
 
+        [AllowAnonymous]
+        [HttpGet("public-pulse")]
+        public async Task<IActionResult> GetPublicPulse()
+        {
+            var membersCount = await _db.Users.CountAsync(u => !u.IsDeleted);
+            var trainersCount = await _db.Trainers.CountAsync(t => t.IsActive);
+            var productsCount = await _db.Products.CountAsync(p => p.IsActive && p.StockQuantity > 0);
+            var invoicesCount = await _db.Invoices.CountAsync();
+
+            return Ok(new
+            {
+                membersCount,
+                trainersCount,
+                productsCount,
+                invoicesCount
+            });
+        }
+
+        [Authorize(Roles = "Admin,Staff")]
         [HttpGet("overview")]
         public async Task<IActionResult> GetOverview()
         {

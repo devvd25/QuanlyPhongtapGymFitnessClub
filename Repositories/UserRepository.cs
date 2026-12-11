@@ -80,8 +80,13 @@ namespace QuanlyPhongtapGymFitnessClub.Repositories
 
         public async Task<User?> GetByUsernameOrEmailAsync(string username, string email)
         {
+            var uNorm = username?.Trim().ToLower() ?? string.Empty;
+            var eNorm = email?.Trim().ToLower() ?? string.Empty;
+
             return await _db.Users
-                .FirstOrDefaultAsync(u => (u.Username == username || u.Email == email) && !u.IsDeleted);
+                .FirstOrDefaultAsync(u =>
+                    (!string.IsNullOrEmpty(uNorm) && u.Username.ToLower() == uNorm) ||
+                    (!string.IsNullOrEmpty(eNorm) && u.Email.ToLower() == eNorm));
         }
 
         public async Task<MembershipPackage?> GetPackageByCodeAsync(string code)

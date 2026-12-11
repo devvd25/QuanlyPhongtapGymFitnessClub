@@ -881,11 +881,13 @@ function PackageManagerModal({
   return (
     <Modal open onClose={onClose} title={t.members.packageManagerTitle} maxWidthClass="max-w-3xl">
       <div className="space-y-4">
-        <div className="flex justify-end">
-          <Button size="sm" icon={<Plus className="h-4 w-4" />} onClick={startCreate}>
-            {t.members.addPackage}
-          </Button>
-        </div>
+        {isAdmin ? (
+          <div className="flex justify-end">
+            <Button size="sm" icon={<Plus className="h-4 w-4" />} onClick={startCreate}>
+              {t.members.addPackage}
+            </Button>
+          </div>
+        ) : null}
 
         <div className="overflow-x-auto rounded-xl border border-[var(--border-subtle)]">
           <table className="w-full text-left text-sm">
@@ -911,14 +913,16 @@ function PackageManagerModal({
                   <td className="px-3 py-2.5 tabular-nums">{pkg.includedPtSessions} PT</td>
                   <td className="px-3 py-2.5 text-right">
                     <div className="inline-flex items-center gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => startEdit(pkg)}
-                        aria-label={`${t.common.edit} ${pkg.code}`}
-                        className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:border-[var(--color-secondary)] hover:text-white"
-                      >
-                        <Pencil className="h-4 w-4" aria-hidden="true" />
-                      </button>
+                      {isAdmin ? (
+                        <button
+                          type="button"
+                          onClick={() => startEdit(pkg)}
+                          aria-label={`${t.common.edit} ${pkg.code}`}
+                          className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:border-[var(--color-secondary)] hover:text-white"
+                        >
+                          <Pencil className="h-4 w-4" aria-hidden="true" />
+                        </button>
+                      ) : null}
                       <button
                         type="button"
                         disabled={!isAdmin || deleteMutation.isPending}

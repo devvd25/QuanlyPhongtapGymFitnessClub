@@ -42,12 +42,18 @@ export function LoginPage() {
     .filter(([, err]) => Boolean(err?.message))
     .map(([field, err]) => ({ field, message: String(err?.message) }));
 
+  const getDefaultRouteForRole = (role?: string) => {
+    if (role === 'Member') return '/portal';
+    if (role === 'Trainer') return '/schedule';
+    return '/dashboard';
+  };
+
   const onSubmit = async (values: LoginFormValues) => {
     setServerError(null);
     try {
-      await login(values);
+      const decoded = await login(values);
       showToast('success', t.auth.loginSuccess);
-      navigate('/dashboard');
+      navigate(getDefaultRouteForRole(decoded.role));
     } catch (err) {
       const msg = err instanceof ApiError ? err.message : t.common.networkError;
       setServerError(msg);
@@ -168,10 +174,14 @@ export function LoginPage() {
                 {t.nav.logout}
               </Button>
               <Link
-                to="/dashboard"
+                to={getDefaultRouteForRole(user.role)}
                 className="inline-flex min-h-[44px] items-center rounded-lg bg-[var(--color-primary)] px-4 text-sm font-bold text-slate-950"
               >
-                {t.nav.dashboard}
+                {user.role === 'Member'
+                  ? t.nav.portal
+                  : user.role === 'Trainer'
+                  ? t.nav.schedule
+                  : t.nav.dashboard}
               </Link>
             </div>
           </BlockCard>

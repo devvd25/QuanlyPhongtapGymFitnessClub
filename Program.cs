@@ -90,6 +90,8 @@ try
         .AddJsonOptions(options =>
         {
             options.JsonSerializerOptions.Converters.Add(new System.Text.Json.Serialization.JsonStringEnumConverter());
+            options.JsonSerializerOptions.Converters.Add(new UtcDateTimeJsonConverter());
+            options.JsonSerializerOptions.Converters.Add(new UtcNullableDateTimeJsonConverter());
         });
     builder.Services.AddEndpointsApiExplorer();
 
@@ -310,9 +312,10 @@ try
             Console.WriteLine($"  >> HealthCheck: {url.TrimEnd('/')}/health");
         }
         Console.ForegroundColor = ConsoleColor.Yellow;
-        Console.WriteLine("  [Admin]:  admin      | Admin@123");
-        Console.WriteLine("  [Member]: nguyenvana | password123");
-        Console.WriteLine("  [Staff / Trainer]: mật khẩu mặc định Staff@123 / Trainer@123");
+        Console.WriteLine("  [Admin]:  admin    | Admin@123 (Nguyễn Hoàng Nam)");
+        Console.WriteLine("  [Member]: minhkhoi | password123 (Nguyễn Minh Khôi)");
+        Console.WriteLine("  [Staff]:  nv_tuan  | Staff@123 (Lê Quốc Tuấn)");
+        Console.WriteLine("  [Trainer]:hlv_tuan | Trainer@123 (Phan Tuấn Anh)");
         Console.ForegroundColor = ConsoleColor.Green;
         Console.WriteLine("==================================================================");
         Console.ResetColor();
@@ -328,4 +331,37 @@ catch (Exception ex) when (ex is not HostAbortedException)
 finally
 {
     Log.CloseAndFlush();
+}
+
+sealed class UtcDateTimeJsonConverter : System.Text.Json.Serialization.JsonConverter<DateTime>
+{
+    public override DateTime Read(ref System.Text.Json.Utf8JsonReader reader, Type typeToConvert, System.Text.Json.JsonSerializerOptions options)
+        => reader.GetDateTime();
+
+    public override void Write(System.Text.Json.Utf8JsonWriter writer, DateTime value, System.Text.Json.JsonSerializerOptions options)
+    {
+        var utc = value.Kind == DateTimeKind.Unspecified
+            ? DateTime.SpecifyKind(value, DateTimeKind.Utc)
+            : value.ToUniversalTime();
+        writer.WriteStringValue(utc);
+    }
+}
+
+sealed class UtcNullableDateTimeJsonConverter : System.Text.Json.Serialization.JsonConverter<DateTime?>
+{
+    public override DateTime? Read(ref System.Text.Json.Utf8JsonReader reader, Type typeToConvert, System.Text.Json.JsonSerializerOptions options)
+        => reader.TokenType == System.Text.Json.JsonTokenType.Null ? null : reader.GetDateTime();
+
+    public override void Write(System.Text.Json.Utf8JsonWriter writer, DateTime? value, System.Text.Json.JsonSerializerOptions options)
+    {
+        if (!value.HasValue)
+        {
+            writer.WriteNullValue();
+            return;
+        }
+        var utc = value.Value.Kind == DateTimeKind.Unspecified
+            ? DateTime.SpecifyKind(value.Value, DateTimeKind.Utc)
+            : value.Value.ToUniversalTime();
+        writer.WriteStringValue(utc);
+    }
 }

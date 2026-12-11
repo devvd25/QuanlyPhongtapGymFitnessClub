@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
+  buildMemberRegisterSchema,
   buildTrainerCreateSchema,
   buildStaffCreateSchema,
   buildPackageSchema,
   validateUploadFile,
 } from '../utils/validators';
-import { calculateBmi, formatPackageOptionLabel } from '../utils/format';
+import { calculateBmi, formatDateTime, formatPackageOptionLabel } from '../utils/format';
 import { viDict } from '../i18n/vi';
 
 describe('trainer validation matching Backend rules (no redundant password required)', () => {
@@ -166,5 +167,40 @@ describe('upload file validation (10MB & extension whitelist)', () => {
 
     expect(validateUploadFile(exe, viDict)).not.toBeNull();
     expect(validateUploadFile(huge, viDict)).not.toBeNull();
+  });
+});
+
+describe('API UTC timestamp formatting', () => {
+  it('treats timezone-naive SQL Server ISO timestamps as UTC', () => {
+    expect(formatDateTime('2026-11-25T09:31:00', 'vi')).toBe(
+      formatDateTime('2026-11-25T09:31:00Z', 'vi')
+    );
+  });
+});
+
+describe('member registration validation', () => {
+  const schema = buildMemberRegisterSchema(viDict);
+
+  it('rejects future dateOfBirth and produces localized error for non-numeric heightCm', () => {
+    const res = schema.safeParse({
+      username: 'newmember',
+      email: 'newmember@example.com',
+      password: 'Password123',
+      fullName: 'Trần Minh Quân',
+      phone: '0905123456',
+      gender: 'Male',
+      dateOfBirth: '2099-01-01',
+      heightCm: 'abc',
+      membershipPackage: 'Basic',
+    });
+
+    expect(res.success).toBe(false);
+    if (!res.success) {
+      const dobIssue = res.error.issues.find((i) => i.path[0] === 'dateOfBirth');
+      const heightIssue = res.error.issues.find((i) => i.path[0] === 'heightCm');
+      expect(dobIssue).toBeDefined();
+      expect(heightIssue).toBeDefined();
+      expect(heightIssue?.message).not.toContain('Expected number');
+    }
   });
 });

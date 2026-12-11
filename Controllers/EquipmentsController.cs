@@ -21,6 +21,7 @@ namespace QuanlyPhongtapGymFitnessClub.Controllers
             _db = db;
         }
 
+        [Authorize(Roles = "Admin,Staff,Trainer")]
         [HttpGet]
         public async Task<IActionResult> GetAll([FromQuery] string? search, [FromQuery] string? status, [FromQuery] string? category)
         {
@@ -43,6 +44,7 @@ namespace QuanlyPhongtapGymFitnessClub.Controllers
             return Ok(await query.OrderBy(e => e.Status).ThenBy(e => e.Name).ToListAsync());
         }
 
+        [Authorize(Roles = "Admin,Staff")]
         [HttpPost]
         public async Task<IActionResult> Create([FromBody] EquipmentCreateDto dto)
         {
@@ -71,6 +73,7 @@ namespace QuanlyPhongtapGymFitnessClub.Controllers
             return Ok(eq);
         }
 
+        [Authorize(Roles = "Admin,Staff,Trainer")]
         [HttpPatch("{id:int}/status")]
         public async Task<IActionResult> UpdateStatus(int id, [FromBody] EquipmentStatusUpdateDto dto)
         {
